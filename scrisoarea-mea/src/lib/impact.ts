@@ -3,6 +3,8 @@ import type { Prisma } from "@prisma/client"
 import prisma from "@/lib/prisma"
 import { publicProofUrl } from "@/lib/impact-display"
 
+const approvedProofWhere = { moderationStatus: "APPROVED" } satisfies Prisma.ProofMediaWhereInput
+
 export const publicImpactWhere = {
     proofApproved: true,
     moderationStatus: { notIn: ["archived", "rejected", "draft", "pending_review"] },
@@ -10,7 +12,7 @@ export const publicImpactWhere = {
         { moderationStatus: { in: ["fulfilled", "externally_fulfilled"] } },
         { status: { in: ["INCHIS", "LIVRAT", "EXTERN_FULFILLED"] } },
     ],
-    proofs: { some: { moderationStatus: "APPROVED" } },
+    proofs: { some: approvedProofWhere },
 } satisfies Prisma.ScrisoareWhereInput
 
 const select = {
@@ -19,7 +21,7 @@ const select = {
     wishList: true,
     category: true,
     proofs: {
-        where: { moderationStatus: "APPROVED" },
+        where: approvedProofWhere,
         orderBy: { createdAt: "asc" },
         select: { id: true, url: true, type: true, createdAt: true },
     },
@@ -50,6 +52,15 @@ export async function getImpactAttributions(ids: string[]) {
         if (isImpactTableMissing(error)) return null
         throw error
     }
+}
+
+/** Count wishes, not proof files, using the same eligibility as the public gallery. */
+export async function getVerifiedImpactCount() {
+    const letters = await prisma.scrisoare.findMany({
+        where: publicImpactWhere,
+        select: { proofs: { where: approvedProofWhere, select: { url: true } } },
+    })
+    return letters.filter(letter => letter.proofs.some(proof => publicProofUrl(proof.url))).length
 }
 
 export async function getImpactEntries(id?: string) {

@@ -7,3 +7,5 @@ The title comes from the approved list of requested items (legacy fallback: the 
 Before releasing the admin attribution form, apply the additive, idempotent `prisma/migrations-manual/impact-attribution.sql` through the usual database change process to the intended Turso database. Review it in a preview database first. This migration adds one optional table; it does not edit donations, letters, proofs, or profiles. Without the table, the gallery renders anonymously and the admin attribution form is hidden. Rolling back application code does not require dropping the table.
 
 After settlement: verify that a pending/unapproved proof is not on either public route; approve a real anonymized media file and verify the card, detail and its date. Check that submitting an approved adult display name shows it on both routes, clearing the name restores anonymity, and proof media and donations remain unchanged.
+
+The homepage, Fapte și Cifre, and facts API use the same eligibility and count each verified wish once, regardless of the number of approved files. A funded or externally fulfilled wish without a usable approved upload is not counted.
