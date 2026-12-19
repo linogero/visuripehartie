@@ -101,9 +101,5 @@ export const defaultMetadata: Metadata = {
     classification: "Charity, Nonprofit, Child welfare, Romania",
     referrer: "origin-when-cross-origin",
     formatDetection: { telephone: false, email: false, address: false },
-    icons: {
-        icon: "/brand/visuri-pe-hartie-logo.png",
-        apple: "/brand/visuri-pe-hartie-logo.png",
-    },
     manifest: "/manifest.webmanifest",
 }
