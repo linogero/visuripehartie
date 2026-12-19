@@ -33,6 +33,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     <Link href="/admin/proofs" className="p-2 hover:bg-neutral-800 rounded">
                         Dovezi
                     </Link>
+                    <Link href="/admin/voluntari" className="p-2 hover:bg-neutral-800 rounded">
+                        Voluntari
+                    </Link>
                     <Link href="/admin/echipa" className="p-2 hover:bg-neutral-800 rounded">
                         Echipă
                     </Link>

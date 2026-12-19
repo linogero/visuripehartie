@@ -635,3 +635,96 @@ model FundTransaction {
   @@index([destinationLetterId])
   @@index([createdAt])
 }
+
+// Separate, explicitly provisioned volunteer access; never grants partner/admin role.
+model Volunteer {
+  id                String @id @default(uuid())
+  email             String @unique
+  name              String
+  userId            String? @unique
+  status            String @default("INVITED")
+  identification    String?
+  contractNumber    String? @unique
+  contractDate      String?
+  startDate         String?
+  endDate           String?
+  coordinator       String?
+  representative    String?
+  hostName          String?
+  hostCui           String?
+  hostAddress       String?
+  signedConfirmedAt DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  outreaches        VolunteerOutreach[]
+  workLogs          VolunteerWorkLog[]
+  certificate       VolunteerCertificate?
+}
+
+model VolunteerOutreach {
+  id             String @id @default(uuid())
+  volunteerId    String
+  volunteer      Volunteer @relation(fields: [volunteerId], references: [id], onDelete: Restrict)
+  name           String
+  cui            String
+  county         String
+  city           String
+  contactName    String
+  contactEmail   String
+  contactPhone   String?
+  contactStatus  String @default("CONTACTED")
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  letters        VolunteerLetterIntake[]
+  @@index([volunteerId])
+}
+
+model VolunteerLetterIntake {
+  id             String @id @default(uuid())
+  outreachId     String
+  outreach       VolunteerOutreach @relation(fields: [outreachId], references: [id], onDelete: Restrict)
+  childAlias     String
+  childAge       Int
+  story          String
+  wishList       String
+  authorization  String
+  image          Bytes
+  status         String @default("PENDING")
+  reviewNote     String?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  scrisoareId    String? @unique
+  createdAt      DateTime @default(now())
+  @@index([outreachId, status])
+}
+
+model VolunteerWorkLog {
+  id             String @id @default(uuid())
+  volunteerId    String
+  volunteer      Volunteer @relation(fields: [volunteerId], references: [id], onDelete: Restrict)
+  day            String
+  minutes        Int
+  activity       String
+  status         String @default("PENDING")
+  reviewNote     String?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime @default(now())
+  @@unique([volunteerId, day])
+  @@index([status])
+}
+
+model VolunteerCertificate {
+  id             String @id @default(uuid())
+  volunteerId    String @unique
+  volunteer      Volunteer @relation(fields: [volunteerId], references: [id], onDelete: Restrict)
+  number         String @unique
+  code           String @unique
+  issuedAt       DateTime @default(now())
+  minutes        Int
+  report         String
+  skills         String
+  issuedById     String
+  revokedAt      DateTime?
+}
