@@ -1,85 +1,72 @@
+import Link from "next/link"
+import { ArrowUpRight, BadgeCheck, HeartHandshake } from "lucide-react"
+import { ImpactCredit } from "@/components/impact/impact-credit"
+import { ImpactProof } from "@/components/impact/impact-proof"
+import { getImpactEntries } from "@/lib/impact"
+import { impactWish } from "@/lib/impact-display"
+import { isVideoProof } from "@/lib/proof-media"
+import { categoryLabel } from "@/lib/seo/categories"
 import { pageMetadata } from "@/lib/seo/metadata"
-import prisma from "@/lib/prisma"
+
+export const dynamic = "force-dynamic"
 
 export const metadata = pageMetadata({
-    title: "Impact: dovezi că darul a ajuns la copil",
-    description:
-        "Povești închise cu foto sau video de predare, moderate de echipă. Transparență reală, nu doar promisiuni.",
+    title: "Dorințe îndeplinite | Visuri pe hârtie",
+    description: "Vezi ce dorințe au devenit realitate și dovezile de livrare verificate de echipa Visuri pe hârtie.",
     path: "/impact",
-    keywords: ["dovadă donație", "impact ONG", "livrare cadou"],
 })
-import { Badge } from "@/components/ui/badge"
-import Link from "next/link"
-import { isVideoProof } from "@/lib/proof-media"
 
 export default async function ImpactPage() {
-    // Fetch letters that have an approved proof
-    const closedLetters = await prisma.scrisoare.findMany({
-        where: {
-            OR: [
-                { moderationStatus: 'fulfilled', proofApproved: true },
-                { proofApproved: true, status: 'INCHIS' },
-            ],
-        },
-        include: {
-            proofs: { where: { moderationStatus: 'APPROVED' }, orderBy: { createdAt: 'asc' } },
-            institution: true
-        },
-        orderBy: { updatedAt: 'desc' }
-    })
+    const entries = await getImpactEntries()
 
     return (
         <main className="min-h-screen bg-slate-50 pb-20">
-            {/* Hero */}
-            <section className="bg-white border-b py-20 px-6 text-center space-y-4">
-                <h1 className="text-4xl md:text-5xl font-bold text-slate-900 tracking-tight">Dovezi ale dorințelor îndeplinite</h1>
-                <p className="text-xl text-slate-500 max-w-2xl mx-auto">
-                    Transparență totală. Fiecare cerere închisă include confirmarea livrării verificată de echipa noastră.
-                </p>
+            <section className="border-b border-teal-100 bg-gradient-to-br from-teal-50 via-white to-sky-50 px-6 py-16 sm:py-24">
+                <div className="mx-auto max-w-6xl">
+                    <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-teal-800">
+                        <BadgeCheck aria-hidden="true" size={18} /> Impact verificat
+                    </p>
+                    <h1 className="text-4xl font-semibold tracking-tight text-slate-950 sm:text-6xl">Dorințe îndeplinite</h1>
+                    <p className="mt-5 max-w-xl text-pretty leading-7 text-slate-600">
+                        De la scrisoarea de mână la darul primit. Aici vezi dorințele îndeplinite pentru care am aprobat o fotografie sau un video de la livrare.
+                    </p>
+                </div>
             </section>
 
-            {/* Grid */}
-            <div className="container mx-auto px-6 py-12">
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {closedLetters.map(letter => {
-                        const proof = letter.proofs.find((item) => !isVideoProof(item.type, item.url)) || letter.proofs[0]
-                        if (!proof) return null
-
-                        return (
-                            <div key={letter.id} className="bg-white rounded-xl shadow-sm border overflow-hidden hover:shadow-md transition-shadow">
-                                <div className="aspect-video bg-neutral-100 relative group">
-                                    {/* Thumbnail */}
-                                    {isVideoProof(proof.type, proof.url) ? (
-                                        <div className="w-full h-full flex items-center justify-center bg-black text-white">
-                                            <span className="text-4xl">▶</span>
-                                        </div>
-                                    ) : (
-                                        <img src={proof.url} alt="Proof" className="w-full h-full object-cover" />
-                                    )}
-
-                                    <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                                        <Link href={`/impact/${letter.id}`} className="bg-white text-black px-4 py-2 rounded font-bold hover:bg-slate-100">
-                                            Vezi Dovada
+            <section aria-label="Galeria dorințelor îndeplinite" className="mx-auto max-w-7xl px-6 py-10 sm:px-8 sm:py-14">
+                {entries.length === 0 ? (
+                    <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm sm:p-12">
+                        <HeartHandshake aria-hidden="true" className="mx-auto mb-4 text-teal-700" size={28} />
+                        <h2 className="text-xl font-semibold text-slate-900">Momentan nu sunt dovezi publicate</h2>
+                        <p className="mt-2 text-sm leading-6 text-slate-600">Când aprobăm o dovadă de livrare, dorința îndeplinită apare aici.</p>
+                        <Link className="mt-5 inline-block font-semibold text-teal-800 underline-offset-4 hover:underline" href="/cum-functioneaza">Vezi cum funcționează</Link>
+                    </div>
+                ) : (
+                    <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                        {entries.map(entry => {
+                            const category = categoryLabel(entry.category)
+                            const wish = impactWish(entry.items, entry.wishList, category)
+                            const cover = entry.proofs.find(proof => !isVideoProof(proof.type, proof.url)) || entry.proofs[0]
+                            return (
+                                <article key={entry.id} className="flex min-w-0 flex-col gap-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                                    <div className="space-y-2 break-words">
+                                        <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">{category}</p>
+                                        <h2 className="text-2xl font-semibold leading-tight tracking-tight text-slate-950">{wish}</h2>
+                                    </div>
+                                    <ImpactCredit {...entry} />
+                                    <div className="mt-auto">
+                                        <ImpactProof proof={cover} />
+                                        <Link href={`/impact/${entry.id}`} aria-label={`Vezi dovada: ${wish}`}
+                                            className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg text-sm font-semibold text-teal-900 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700">
+                                            Vezi dovada <ArrowUpRight size={16} aria-hidden="true" />
                                         </Link>
                                     </div>
-                                </div>
-                                <div className="p-6 space-y-3">
-                                    <div className="flex justify-between items-start">
-                                        <h3 className="font-bold text-lg">{letter.childFirstName}</h3>
-                                        <Badge className="bg-green-100 text-green-800 hover:bg-green-100 border-none">Dorință Îndeplinită</Badge>
-                                    </div>
-                                    <p className="text-sm text-slate-500">
-                                        {letter.category} • {letter.institution.county}
-                                    </p>
-                                    <p className="text-xs text-slate-400">
-                                        {letter.proofs.length} {letter.proofs.length === 1 ? "dovadă aprobată" : "dovezi aprobate"} · Închis la {letter.updatedAt.toLocaleDateString()}
-                                    </p>
-                                </div>
-                            </div>
-                        )
-                    })}
-                </div>
-            </div>
+                                </article>
+                            )
+                        })}
+                    </div>
+                )}
+            </section>
         </main>
     )
 }

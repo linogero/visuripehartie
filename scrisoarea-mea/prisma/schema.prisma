@@ -226,6 +226,7 @@ model Scrisoare {
   donations               Donation[]
   reservations            Reservation[]
   proofs                  ProofMedia[]
+  impactAttribution       ImpactAttribution?
   fulfillmentClaims       FulfillmentClaim[]
   updates                 Update[]
   fundTransfersFrom       FundTransaction[] @relation("FundSourceLetter")
@@ -727,4 +728,13 @@ model VolunteerCertificate {
   skills         String
   issuedById     String
   revokedAt      DateTime?
+}
+
+/// Optional public credit, confirmed by an administrator. Never sourced from payment details.
+model ImpactAttribution {
+  scrisoareId String @id
+  scrisoare   Scrisoare @relation(fields: [scrisoareId], references: [id], onDelete: Cascade)
+  displayName String?
+  consentAt   DateTime?
+  deliveredAt DateTime?
 }
