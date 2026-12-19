@@ -55,9 +55,9 @@ export async function getImpactAttributions(ids: string[]) {
 }
 
 /** Count wishes, not proof files, using the same eligibility as the public gallery. */
-export async function getVerifiedImpactCount() {
+export async function getVerifiedImpactCount(institutionId?: string) {
     const letters = await prisma.scrisoare.findMany({
-        where: publicImpactWhere,
+        where: institutionId ? { ...publicImpactWhere, institutionId } : publicImpactWhere,
         select: { proofs: { where: approvedProofWhere, select: { url: true } } },
     })
     return letters.filter(letter => letter.proofs.some(proof => publicProofUrl(proof.url))).length

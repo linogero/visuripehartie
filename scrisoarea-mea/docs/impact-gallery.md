@@ -8,4 +8,4 @@ Before releasing the admin attribution form, apply the additive, idempotent `pri
 
 After settlement: verify that a pending/unapproved proof is not on either public route; approve a real anonymized media file and verify the card, detail and its date. Check that submitting an approved adult display name shows it on both routes, clearing the name restores anonymity, and proof media and donations remain unchanged.
 
-The homepage, Fapte și Cifre, and facts API use the same eligibility and count each verified wish once, regardless of the number of approved files. A funded or externally fulfilled wish without a usable approved upload is not counted.
+The homepage, Fapte și Cifre, public partner profiles, and facts API use the same eligibility and count each verified wish once, regardless of the number of approved files. A funded or externally fulfilled wish without a usable approved upload is not counted.
