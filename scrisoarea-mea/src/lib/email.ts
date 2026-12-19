@@ -79,12 +79,14 @@ async function sendViaResend({
     html,
     kind,
     replyTo,
+    idempotencyKey,
 }: {
     to: string
     subject: string
     html: string
     kind: AuthEmailKind | string
     replyTo?: string
+    idempotencyKey?: string
 }) {
     const { from } = requireEmailConfig()
     const resend = getResendClient()
@@ -99,10 +101,10 @@ async function sendViaResend({
         subject,
         html,
         ...(replyTo ? { replyTo } : {}),
-    })
+    }, idempotencyKey ? { idempotencyKey } : undefined)
 
     if (error) {
-        console.error(`[AUTH EMAIL] Resend rejected ${kind} for ${to}:`, error)
+        console.error(`[EMAIL] Resend rejected ${kind}`, { name: error.name, status: error.statusCode })
         throw new Error(
             typeof error === "object" && error && "message" in error
                 ? String((error as { message: string }).message)
@@ -389,4 +391,20 @@ export async function sendEmail({ to, template, data, replyTo }: EmailData) {
     if (!subject || !html) return
 
     await sendViaResend({ to, subject, html, kind: template, replyTo })
+}
+
+export async function sendMonthlyCancellationEmail({
+    to, endDate, idempotencyKey,
+}: { to: string; endDate: string; idempotencyKey: string }) {
+    return sendViaResend({
+        to,
+        subject: "Donația ta lunară nu se va mai reînnoi",
+        kind: "MONTHLY_CANCELLATION",
+        idempotencyKey,
+        replyTo: SITE_EMAIL,
+        html: `<p>Bună,</p>
+<p>Am oprit reînnoirea donației tale lunare. Perioada curentă se încheie la <strong>${escapeHtml(endDate)}</strong>. Donațiile făcute până acum rămân neschimbate.</p>
+<p>Ne pare rău că pleci. Îți mulțumim pentru sprijin și te așteptăm oricând înapoi.</p>
+<p>Echipa Visuri pe hârtie</p>`,
+    })
 }

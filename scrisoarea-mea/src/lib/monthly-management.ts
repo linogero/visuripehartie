@@ -22,21 +22,52 @@ export function canStopMonthlyRenewal(subscription: Stripe.Subscription) {
         ["active", "trialing", "past_due", "unpaid", "paused"].includes(subscription.status)
 }
 
-export function monthlyStopPortalParams(subscription: Stripe.Subscription, userId: string, returnUrl: string): Stripe.BillingPortal.SessionCreateParams | null {
-    if (!ownsMonthlySubscription(subscription, userId) || !canStopMonthlyRenewal(subscription)) return null
+export const MONTHLY_STOP_NOTICE_KEY = "visuri_stop_notice_period"
 
-    const customer = typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id
-    if (!customer) return null
-    return {
-        customer,
-        locale: "ro",
-        return_url: returnUrl,
-        flow_data: {
-            type: "subscription_cancel",
-            subscription_cancel: { subscription: subscription.id },
-            after_completion: { type: "redirect", redirect: { return_url: returnUrl } },
-        },
-    }
+export function sameBillingEmail(left: string | null | undefined, right: string | null | undefined) {
+    const a = left?.trim().toLowerCase()
+    const b = right?.trim().toLowerCase()
+    return Boolean(a && b && a.includes("@") && a === b)
+}
+
+export function subscriptionCustomerId(subscription: Stripe.Subscription) {
+    return typeof subscription.customer === "string" ? subscription.customer : subscription.customer?.id
+}
+
+export function ownsLegacyMonthlySubscription(
+    subscription: Stripe.Subscription,
+    profileEmail: string,
+    record: { stripeSubscriptionId: string | null; stripeCustomerId: string | null; donorEmail: string },
+    customerEmail: string | null,
+) {
+    return subscription.metadata?.kind === "monthly_support" &&
+        !subscription.metadata[MONTHLY_OWNER_KEY] &&
+        record.stripeSubscriptionId === subscription.id &&
+        Boolean(record.stripeCustomerId && record.stripeCustomerId === subscriptionCustomerId(subscription)) &&
+        sameBillingEmail(record.donorEmail, profileEmail) &&
+        sameBillingEmail(customerEmail, profileEmail)
+}
+
+export function monthlyPeriodEnd(subscription: Stripe.Subscription) {
+    const ends = subscription.items.data.map(item => item.current_period_end)
+    const end = Math.max(...ends)
+    return Number.isSafeInteger(end) && end > 0 ? end : null
+}
+
+export function monthlyStopNoticePeriod(subscription: Stripe.Subscription) {
+    const value = subscription.metadata?.[MONTHLY_STOP_NOTICE_KEY]
+    return (subscription.cancel_at_period_end || subscription.status === "canceled") &&
+        typeof value === "string" && /^\d{1,12}$/.test(value) && Number(value) > 0 ? Number(value) : null
+}
+
+export function monthlyNoticeId(subscriptionId: string, period: number) {
+    return `monthly-stop-${subscriptionId}-${period}`
+}
+
+export function monthlyEndLabel(value: number) {
+    return new Intl.DateTimeFormat("ro-RO", {
+        dateStyle: "long", timeZone: "Europe/Bucharest",
+    }).format(new Date(value * 1000))
 }
 
 export function monthlyPortalLoginUrl(value = process.env.STRIPE_MONTHLY_PORTAL_LOGIN_URL) {
