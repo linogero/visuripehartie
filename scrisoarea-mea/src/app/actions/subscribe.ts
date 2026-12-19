@@ -68,36 +68,6 @@ export async function startMonthlySubscription(amount: number): Promise<StartRes
     }
 }
 
-export async function openMonthlyPortal(formData: FormData) {
-    const sessionId = String(formData.get("sessionId") || "")
-    if (!sessionId || !isStripeConfigured()) return
-
-    const stripe = getStripe()
-    const checkout = await stripe.checkout.sessions.retrieve(sessionId)
-    const customerId = typeof checkout.customer === "string" ? checkout.customer : checkout.customer?.id
-    if (!customerId) return
-
-    const configs = await stripe.billingPortal.configurations.list({ limit: 1, active: true })
-    let configuration = configs.data[0]?.id
-    if (!configuration) {
-        const created = await stripe.billingPortal.configurations.create({
-            features: {
-                subscription_cancel: { enabled: true, mode: "at_period_end" },
-                payment_method_update: { enabled: true },
-                invoice_history: { enabled: true },
-            },
-        })
-        configuration = created.id
-    }
-
-    const portal = await stripe.billingPortal.sessions.create({
-        customer: customerId,
-        configuration,
-        return_url: `${SITE_URL}/donatie-lunara`,
-    })
-    redirect(portal.url)
-}
-
 export async function stopMonthlyDonation(formData: FormData) {
     const user = await requireDonor()
     const subscriptionId = String(formData.get("subscriptionId") || "")

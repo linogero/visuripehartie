@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button"
 import { formatCurrency } from "@/lib/utils"
 import { getStripe, isStripeConfigured } from "@/lib/stripe"
 import { syncMonthlyCheckout } from "@/lib/monthly-subscription"
-import { openMonthlyPortal } from "@/app/actions/subscribe"
 
 import { monthlyPortalLoginUrl } from "@/lib/monthly-management"
 
@@ -24,15 +23,15 @@ export default async function DonatieLunaraConfirmarePage({
     const portalUrl = monthlyPortalLoginUrl()
     let active = false
     let amount = 0
-    let email = ""
 
     if (sessionId && isStripeConfigured()) {
         try {
             const session = await getStripe().checkout.sessions.retrieve(sessionId)
-            const saved = await syncMonthlyCheckout(session)
+            const saved = session.mode === "subscription" && session.metadata?.kind === "monthly_support"
+                ? await syncMonthlyCheckout(session)
+                : null
             active = saved?.status === "ACTIVE"
             amount = Number(saved?.amount || 0)
-            email = saved?.donorEmail || ""
         } catch (error) {
             console.error("[stripe] monthly confirm failed", error)
         }
@@ -50,23 +49,17 @@ export default async function DonatieLunaraConfirmarePage({
                         <p className="text-slate-600 text-lg">
                             {formatCurrency(amount)} se reînnoiesc în fiecare lună și susțin funcționarea platformei, nu o scrisoare anume.
                         </p>
-                        {email.includes("@") ? (
-                            <p className="text-sm text-slate-500">Confirmarea ajunge la {email}. Nu publicăm numele tău.</p>
-                        ) : (
-                            <p className="text-sm text-slate-500">Nu publicăm numele tău.</p>
-                        )}
+                        <p className="text-sm text-slate-500">Nu publicăm numele tău.</p>
                         {portalUrl ? (
                             <Button asChild variant="outline" className="rounded-full">
                                 <a href={portalUrl}>Oprește donația lunară prin Stripe</a>
                             </Button>
-                        ) : sessionId ? (
-                            <form action={openMonthlyPortal}>
-                                <input type="hidden" name="sessionId" value={sessionId} />
-                                <Button type="submit" variant="outline" className="rounded-full">
-                                    Gestionează sau oprește abonamentul
-                                </Button>
-                            </form>
-                        ) : null}
+                        ) : (
+                            <p className="text-sm text-slate-600">
+                                Pentru oprirea donației, folosește profilul sau scrie-ne la{" "}
+                                <a className="underline" href="mailto:contact@visuripehartie.ro">contact@visuripehartie.ro</a>.
+                            </p>
+                        )}
                     </>
                 ) : (
                     <>
