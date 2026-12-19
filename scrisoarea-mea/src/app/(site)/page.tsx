@@ -30,7 +30,7 @@ async function getStats() {
         where: {
             OR: [
                 { moderationStatus: LetterModeration.FULFILLED },
-                { status: 'INCHIS', proofApproved: true },
+                { status: 'INCHIS', proofApproved: true, moderationStatus: { not: 'archived' } },
             ]
         }
     })

@@ -1,6 +1,6 @@
 # Impact gallery
 
-The public gallery and proof detail share the same gate: a fulfilled/public letter, its aggregate proof approval, and at least one approved, usable upload. Approved legacy placeholders remain in the database, not on the public gallery. Do not treat generated placeholder graphics as proof.
+The public gallery, proof detail, and `/api/public/impact` share the same gate: a fulfilled/public letter, its aggregate proof approval, and at least one approved, usable upload. Approved legacy placeholders remain in the database, not on the public gallery. Do not treat generated placeholder graphics as proof.
 
 The title comes from the approved list of requested items (legacy fallback: the public wishlist). The donor's payment name is not looked up or published. In Admin → Scrisori → the letter, use the Impact section to add only a verified benefactor's agreed public display name, or clear the field for anonymous attribution. Enter the handover date only when confirmed. Without a recorded delivery date, the gallery explicitly labels the proof upload date instead.
 
