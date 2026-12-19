@@ -52,11 +52,13 @@ export default async function ScrisoriPage({
     if (category) where.category = category
 
     if (q) {
-        where.OR = [
-            { childFirstName: { contains: q } },
-            { wishList: { contains: q } },
-            { items: { contains: q } },
-        ]
+        where.AND = {
+            OR: [
+                { childFirstName: { contains: q } },
+                { wishList: { contains: q } },
+                { items: { contains: q } },
+            ],
+        }
     }
 
     const letters = await prisma.scrisoare.findMany({

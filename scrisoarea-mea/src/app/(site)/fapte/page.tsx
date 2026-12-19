@@ -1,8 +1,11 @@
+import { getVerifiedImpactCount } from "@/lib/impact"
 import prisma from "@/lib/prisma"
 import { formatCurrency } from "@/lib/utils"
 // import { Metadata } from "next"
 
 import { pageMetadata } from "@/lib/seo/metadata"
+
+export const dynamic = "force-dynamic"
 
 export const metadata = pageMetadata({
     title: "Fapte și cifre publice",
@@ -17,14 +20,7 @@ async function getFacts() {
     const activeLetters = await prisma.scrisoare.count({
         where: { status: 'ACTIV', moderationStatus: 'approved' },
     })
-    const fulfilledLetters = await prisma.scrisoare.count({
-        where: {
-            OR: [
-                { moderationStatus: 'fulfilled' },
-                { status: 'INCHIS', proofApproved: true },
-            ],
-        },
-    })
+    const fulfilledLetters = await getVerifiedImpactCount()
 
     // Simulating Average Time (would be complex SQL otherwise)
     const avgTime = "14 zile"
@@ -74,7 +70,7 @@ export default async function FactsPage() {
                             <div className="text-3xl font-bold">{facts.activeLetters}</div>
                         </div>
                         <div>
-                            <div className="text-sm text-slate-500 uppercase font-bold">Dorințe Îndeplinite</div>
+                            <div className="text-sm text-slate-500 uppercase font-bold">Dorințe îndeplinite cu dovadă</div>
                             <div className="text-3xl font-bold text-emerald-600">{facts.fulfilledLetters}</div>
                         </div>
                         <div>
