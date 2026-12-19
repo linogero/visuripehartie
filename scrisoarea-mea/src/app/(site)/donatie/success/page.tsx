@@ -4,10 +4,10 @@ import { Button } from '@/components/ui/button'
 
 export const dynamic = 'force-dynamic';
 
-export default async function SuccessPage({ searchParams }: { searchParams: { reservationId: string } }) {
-    const { reservationId } = searchParams
+export default async function SuccessPage({ searchParams }: { searchParams: Promise<{ reservationId?: string | string[] }> }) {
+    const { reservationId } = await searchParams
 
-    if (!reservationId) return <div>Lipsesc parametrii.</div>;
+    if (typeof reservationId !== "string" || !reservationId) return <div>Lipsesc parametrii.</div>;
 
     // Here we show Success even if the webhook hasn't fired yet?
     // Ideally we poll or check status. For MVP, we assume PENDING -> PAID will happen momentarily.

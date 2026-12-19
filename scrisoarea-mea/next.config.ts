@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactCompiler: true,
   serverExternalPackages: ["@prisma/client", "prisma", "@libsql/client", "@prisma/adapter-libsql", "stripe"],
+  outputFileTracingIncludes: { "/api/voluntariat/document/*": ["./private/fonts/**/*"] },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
@@ -31,6 +32,10 @@ const nextConfig: NextConfig = {
       {
         source: "/partner/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+      {
+        source: "/voluntariat/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "private, no-store" }],
       },
       {
         source: "/login",
