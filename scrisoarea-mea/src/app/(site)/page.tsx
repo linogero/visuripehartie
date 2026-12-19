@@ -1,3 +1,4 @@
+import { getVerifiedImpactCount } from "@/lib/impact"
 import { prisma } from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
 import Link from "next/link"
@@ -26,14 +27,7 @@ async function getStats() {
     const activeLetters = await prisma.scrisoare.count({
         where: { moderationStatus: LetterModeration.APPROVED, status: 'ACTIV' }
     })
-    const fulfilledLetters = await prisma.scrisoare.count({
-        where: {
-            OR: [
-                { moderationStatus: LetterModeration.FULFILLED },
-                { status: 'INCHIS', proofApproved: true, moderationStatus: { not: 'archived' } },
-            ]
-        }
-    })
+    const fulfilledLetters = await getVerifiedImpactCount()
     const donations = await prisma.donation.aggregate({ _sum: { amount: true }, where: { status: 'SUCCEEDED' } })
     return {
         active: activeLetters,
@@ -125,7 +119,7 @@ export default async function HomePage() {
                     </div>
                     <div>
                         <span className="block text-2xl sm:text-3xl font-black text-emerald-500">{stats.fulfilled}</span>
-                        <span className="text-xs uppercase tracking-wider text-slate-500 font-semibold">Visuri Împlinite</span>
+                        <span className="text-xs uppercase tracking-wider text-slate-500 font-semibold">Visuri împlinite cu dovadă</span>
                     </div>
                     <div>
                         <span className="block text-2xl sm:text-3xl font-black text-blue-600">{formatCurrency(stats.raised)}</span>

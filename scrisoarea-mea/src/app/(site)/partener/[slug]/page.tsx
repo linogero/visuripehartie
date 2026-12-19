@@ -6,6 +6,9 @@ import { ExternalLink, CheckCircle2 } from "lucide-react"
 import { Metadata } from 'next'
 import { generateOrganizationSchema } from "@/lib/seo/jsonld"
 import { pendingReservationInclude } from "@/lib/letters"
+import { getVerifiedImpactCount } from "@/lib/impact"
+
+export const dynamic = "force-dynamic"
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     const { slug } = await params
@@ -42,7 +45,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ slug: 
 
     if (!partner) notFound()
 
-    const fulfilledCount = partner.scrisori.filter(s => s.status === 'INCHIS').length
+    const fulfilledCount = await getVerifiedImpactCount(partner.id)
     const jsonLd = {
         ...generateOrganizationSchema(),
         name: partner.publicName || partner.name,
@@ -98,7 +101,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ slug: 
                         <div className="text-2xl font-bold">{partner.scrisori.length} Scrisori Publicate</div>
                     </div>
                     <div>
-                        <div className="text-sm text-slate-500 uppercase font-bold text-xs tracking-wider mb-1">Dorințe Îndeplinite</div>
+                        <div className="text-sm text-slate-500 uppercase font-bold text-xs tracking-wider mb-1">Dorințe îndeplinite cu dovadă</div>
                         <div className="text-2xl font-bold text-emerald-600">{fulfilledCount} Visuri împlinite</div>
                     </div>
                     <div className="bg-blue-50 p-4 rounded-lg flex items-start gap-3">

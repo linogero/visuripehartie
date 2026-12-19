@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import { getImpactEntries } from "@/lib/impact"
 import { impactCredit, impactWish } from "@/lib/impact-display"
 
-export const revalidate = 600
+export const dynamic = "force-dynamic"
 
 export async function GET() {
     const entries = await getImpactEntries()
@@ -18,7 +18,7 @@ export async function GET() {
 
     return NextResponse.json({ data }, {
         headers: {
-            'Cache-Control': 'public, s-maxage=600'
+            'Cache-Control': 'no-store'
         }
     })
 }
