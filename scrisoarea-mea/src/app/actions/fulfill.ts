@@ -3,6 +3,7 @@
 import prisma from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { getSession } from "@/lib/auth"
+import { isApprovedPublic } from "@/lib/letter-moderation"
 
 const RESERVATION_MS = 72 * 60 * 60 * 1000
 
@@ -18,6 +19,9 @@ export async function createFulfillmentClaim(scrisoareId: string) {
     // We capture result here
     const result = await prisma.$transaction(async (tx) => {
         const letter = await tx.scrisoare.findUniqueOrThrow({ where: { id: scrisoareId } })
+        if (!isApprovedPublic(letter.moderationStatus)) {
+            throw new Error("Această dorință nu mai este disponibilă.")
+        }
 
         // Check active claims
         const activeClaim = await tx.fulfillmentClaim.findFirst({

@@ -21,7 +21,7 @@ async function getFacts() {
         where: {
             OR: [
                 { moderationStatus: 'fulfilled' },
-                { status: 'INCHIS', proofApproved: true },
+                { status: 'INCHIS', proofApproved: true, moderationStatus: { not: 'archived' } },
             ],
         },
     })
