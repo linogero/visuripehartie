@@ -8,13 +8,21 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Calendar, Receipt, Heart, Trophy, ArrowRight, Gift, LogOut } from "lucide-react"
 import { logout } from "@/app/actions/auth-actions"
 
-export default async function DonorProfilePage() {
+import { Suspense } from "react"
+import { MonthlyDonationManagement } from "@/components/monthly-donation-management"
+
+export default async function DonorProfilePage({
+    searchParams,
+}: {
+    searchParams: Promise<{ donatie?: string | string[] }>
+}) {
     const session = await getSession()
     if (!session || (session.role !== "DONOR" && session.role !== "SPONSOR")) {
         redirect("/login")
     }
     if (!session.emailVerified) redirect("/verify-email")
 
+    const { donatie } = await searchParams
     const data = await getDonorDashboardData(session.id)
     if (!data) return <div>Incarcare...</div>
 
@@ -52,6 +60,10 @@ export default async function DonorProfilePage() {
             </div>
 
             <div className="max-w-5xl mx-auto px-4 -mt-16 space-y-12">
+                <Suspense fallback={<p id="donatie-lunara" className="text-sm text-neutral-600">Se încarcă donația lunară…</p>}>
+                    <MonthlyDonationManagement userId={session.id} returnedId={typeof donatie === "string" ? donatie : undefined} />
+                </Suspense>
+
                 {/* Stats Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <Card className="shadow-lg border-none">

@@ -4,6 +4,15 @@ import { SITE_URL } from "@/lib/seo/site"
 import { getStripe, isStripeConfigured } from "@/lib/stripe"
 import { ensureMonthlyPrice, isMonthlyAmount } from "@/lib/monthly-subscription"
 
+import { redirect } from "next/navigation"
+import { getSession, requireDonor } from "@/lib/auth"
+import {
+    isProfileOwnerId,
+    isStripeSubscriptionId,
+    MONTHLY_OWNER_KEY,
+    monthlyStopPortalParams,
+} from "@/lib/monthly-management"
+
 type StartResult = { success: true; url: string } | { success: false; error: string }
 
 export async function startMonthlySubscription(amount: number): Promise<StartResult> {
@@ -16,6 +25,12 @@ export async function startMonthlySubscription(amount: number): Promise<StartRes
 
     try {
         const priceId = await ensureMonthlyPrice(amount)
+        const user = await getSession()
+        const ownerMetadata: Record<string, string> = {}
+        if (user?.emailVerified && (user.role === "DONOR" || user.role === "SPONSOR") &&
+            isProfileOwnerId(user.id)) {
+            ownerMetadata[MONTHLY_OWNER_KEY] = user.id
+        }
         const checkout = await getStripe().checkout.sessions.create({
             mode: "subscription",
             locale: "ro",
@@ -31,6 +46,7 @@ export async function startMonthlySubscription(amount: number): Promise<StartRes
                 metadata: {
                     kind: "monthly_support",
                     amount: String(amount),
+                    ...ownerMetadata,
                 },
             },
             custom_text: {
@@ -79,6 +95,28 @@ export async function openMonthlyPortal(formData: FormData) {
         configuration,
         return_url: `${SITE_URL}/donatie-lunara`,
     })
-    const { redirect } = await import("next/navigation")
     redirect(portal.url)
+}
+
+export async function stopMonthlyDonation(formData: FormData) {
+    const user = await requireDonor()
+    const subscriptionId = String(formData.get("subscriptionId") || "")
+    if (!isStripeConfigured() || !isStripeSubscriptionId(subscriptionId)) {
+        redirect("/profil?donatie=eroare#donatie-lunara")
+    }
+
+    let portalUrl: string
+    try {
+        const stripe = getStripe()
+        const subscription = await stripe.subscriptions.retrieve(subscriptionId)
+        const returnUrl = SITE_URL + "/profil?donatie=" + encodeURIComponent(subscription.id) + "#donatie-lunara"
+        const params = monthlyStopPortalParams(subscription, user.id, returnUrl)
+        if (!params) throw new Error("Unmanaged monthly subscription")
+        const portal = await stripe.billingPortal.sessions.create(params)
+        portalUrl = portal.url
+    } catch {
+        // Do not expose Stripe errors or subscription identifiers to an unverified caller.
+        redirect("/profil?donatie=eroare#donatie-lunara")
+    }
+    redirect(portalUrl)
 }

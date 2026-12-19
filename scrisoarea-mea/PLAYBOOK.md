@@ -193,3 +193,11 @@ export const ROLES_DIVISION = `
 *   Checklists are shared. If A is out, B does "Morning Scan".
 *   If B is out, A pauses SPV filing until B returns (unless urgent deadline).
 `;
+
+
+## Oprirea donatiilor lunare (Stripe)
+
+- In Stripe Customer Portal activeaza anularea la finalul perioadei facturate. Nu activa campanii de retentie, motive obligatorii sau editarea emailului pentru acest flux.
+- Activeaza linkul de acces al portalului si seteaza `STRIPE_MONTHLY_PORTAL_LOGIN_URL` la adresa Stripe `https://billing.stripe.com/p/login/…` din mediul corect, separat pentru sandbox si live.
+- Verifica in sandbox: o donatie facuta cu un profil validat afiseaza actiunea in `/profil`; la revenirea fara confirmare, statusul ramane neschimbat; dupa confirmare, scrie ca donatia nu se va mai reinnoi. Verifica pe un al doilea profil ca nu poate folosi prima donatie.
+- Verifica separat donatiile vechi si cele fara cont prin loginul cu email gestionat de Stripe. Cand Stripe are mai multi clienti cu acelasi email, pagina gazduita poate selecta doar clientul activ cel mai nou; restul se verifica prin suport, fara a presupune o asociere doar dupa email.

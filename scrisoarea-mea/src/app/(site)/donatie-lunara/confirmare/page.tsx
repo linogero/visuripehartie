@@ -6,6 +6,8 @@ import { getStripe, isStripeConfigured } from "@/lib/stripe"
 import { syncMonthlyCheckout } from "@/lib/monthly-subscription"
 import { openMonthlyPortal } from "@/app/actions/subscribe"
 
+import { monthlyPortalLoginUrl } from "@/lib/monthly-management"
+
 export const dynamic = "force-dynamic"
 
 export const metadata = {
@@ -19,6 +21,7 @@ export default async function DonatieLunaraConfirmarePage({
     searchParams: Promise<{ session_id?: string }>
 }) {
     const { session_id: sessionId } = await searchParams
+    const portalUrl = monthlyPortalLoginUrl()
     let active = false
     let amount = 0
     let email = ""
@@ -52,7 +55,11 @@ export default async function DonatieLunaraConfirmarePage({
                         ) : (
                             <p className="text-sm text-slate-500">Nu publicăm numele tău.</p>
                         )}
-                        {sessionId ? (
+                        {portalUrl ? (
+                            <Button asChild variant="outline" className="rounded-full">
+                                <a href={portalUrl}>Oprește donația lunară prin Stripe</a>
+                            </Button>
+                        ) : sessionId ? (
                             <form action={openMonthlyPortal}>
                                 <input type="hidden" name="sessionId" value={sessionId} />
                                 <Button type="submit" variant="outline" className="rounded-full">
