@@ -57,7 +57,7 @@ export default async function TransparentaPage() {
                             <CardContent>
                                 <p className="text-sm text-slate-600 mb-4">
                                     Platforma Visuri pe hartie operează pe un model de <strong>100% Direct to Beneficiary</strong> pentru donațiile individuale.
-                                    Costurile operaționale (hosting, dezvoltare, verificare) sunt acoperite separat prin granturi și sponsorizări dedicate sau contribuții recurente specifice ("Tips").
+                                    Costurile operaționale (hosting, dezvoltare, verificare) sunt acoperite separat prin granturi și sponsorizări dedicate sau contribuții recurente specifice (&bdquo;Tips&rdquo;).
                                 </p>
                                 <p className="text-sm text-slate-600 mb-4">
                                     Dacă o dorință este îndeplinită direct în afara platformei după ce au existat deja

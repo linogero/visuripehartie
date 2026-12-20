@@ -1,29 +1,41 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
-import { useState, useEffect } from "react"
+import { useSyncExternalStore } from "react"
 import { LegalLink } from "@/components/legal/legal-dialog"
 
+const CONSENT_KEY = "cookie_consent"
+const CONSENT_EVENT = "visuri:cookie-consent"
+let fallbackConsent = false
+
+function subscribeConsent(notify: () => void) {
+    window.addEventListener(CONSENT_EVENT, notify)
+    window.addEventListener("storage", notify)
+    return () => {
+        window.removeEventListener(CONSENT_EVENT, notify)
+        window.removeEventListener("storage", notify)
+    }
+}
+
+function showBanner() {
+    try {
+        return !localStorage.getItem(CONSENT_KEY)
+    } catch {
+        return !fallbackConsent
+    }
+}
+
+function saveConsent(value: "all" | "minimal") {
+    try {
+        localStorage.setItem(CONSENT_KEY, value)
+    } catch {
+        fallbackConsent = true
+    }
+    window.dispatchEvent(new Event(CONSENT_EVENT))
+}
+
 export function CookieBanner() {
-    const [visible, setVisible] = useState(false)
-
-    useEffect(() => {
-        const consent = localStorage.getItem("cookie_consent")
-        if (!consent) {
-            setVisible(true)
-        }
-    }, [])
-
-    function acceptAll() {
-        localStorage.setItem("cookie_consent", "all")
-        setVisible(false)
-        // Here we would ideally trigger GTM or Analytics consent update
-    }
-
-    function acceptMinimal() {
-        localStorage.setItem("cookie_consent", "minimal")
-        setVisible(false)
-    }
+    const visible = useSyncExternalStore(subscribeConsent, showBanner, () => false)
 
     if (!visible) return null
 
@@ -39,10 +51,10 @@ export function CookieBanner() {
                     </p>
                 </div>
                 <div className="grid w-full min-w-0 grid-cols-2 gap-2 md:flex md:w-auto md:shrink-0 md:gap-3">
-                    <Button variant="outline" size="sm" onClick={acceptMinimal} className="min-h-11 min-w-0 whitespace-normal border-slate-400 px-2 text-slate-700 hover:bg-slate-100 md:px-3">
+                    <Button variant="outline" size="sm" onClick={() => saveConsent("minimal")} className="min-h-11 min-w-0 whitespace-normal border-slate-400 px-2 text-slate-700 hover:bg-slate-100 md:px-3">
                         Doar Necesare
                     </Button>
-                    <Button size="sm" onClick={acceptAll} className="min-h-11 min-w-0 whitespace-normal border-none bg-emerald-700 px-2 text-white hover:bg-emerald-800 md:px-3">
+                    <Button size="sm" onClick={() => saveConsent("all")} className="min-h-11 min-w-0 whitespace-normal border-none bg-emerald-700 px-2 text-white hover:bg-emerald-800 md:px-3">
                         Acceptă Tot
                     </Button>
                 </div>
