@@ -12,8 +12,9 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
+import { canDeleteForm230, canRemoveForm230 } from "@/lib/form230-admin"
 
-export default async function AdminRedirectionsPage({ searchParams }: { searchParams: Promise<{ archived?: string; view?: string }> }) {
+export default async function AdminRedirectionsPage({ searchParams }: { searchParams: Promise<{ archived?: string; deleted?: string; view?: string }> }) {
     const session = await getSession()
     if (session?.role !== "ADMIN") redirect("/login")
 
@@ -59,11 +60,12 @@ export default async function AdminRedirectionsPage({ searchParams }: { searchPa
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-bold">Redirecționări & Sponsorizări</h1>
-                <Button asChild size="sm" variant="outline"><Link href={archived ? "/admin/redirectionari" : "/admin/redirectionari?view=archived"}>{archived ? "Înapoi la cereri" : "Vezi 230 arhivate"}</Link></Button>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="text-2xl font-bold">{archived ? "Formulare arhivate" : "Redirecționări & Sponsorizări"}</h1>
+                <Button asChild size="sm" variant="outline"><Link href={archived ? "/admin/redirectionari" : "/admin/redirectionari?view=archived"}>{archived ? "Înapoi la cereri" : "Vezi formulare arhivate"}</Link></Button>
             </div>
             {params.archived === "1" && <p role="status">Formularul a fost arhivat și exclus din exporturile noi.</p>}
+            {params.deleted === "1" && <p role="status">Formularul și documentele sale au fost șterse din site.</p>}
 
             <div className="rounded-md border bg-white">
                 <Table>
@@ -95,16 +97,28 @@ export default async function AdminRedirectionsPage({ searchParams }: { searchPa
                                 </TableCell>
                                 <TableCell>{req.detail}</TableCell>
                                 <TableCell className="text-right">
-                                    <Button asChild size="sm" variant="ghost">
-                                        <Link href={req.href}>Vezi</Link>
-                                    </Button>
+                                    <div className="flex flex-wrap justify-end gap-1">
+                                        <Button asChild size="sm" variant="ghost">
+                                            <Link href={req.href}>Vezi</Link>
+                                        </Button>
+                                        {req.kind === "230" && canRemoveForm230(req.status) && (
+                                            <Button asChild size="sm" variant="outline">
+                                                <Link href={`${req.href}?action=archive#arhivare`}>Arhivează</Link>
+                                            </Button>
+                                        )}
+                                        {req.kind === "230" && canDeleteForm230(req.status) && (
+                                            <Button asChild size="sm" variant="ghost" className="text-red-700 hover:text-red-800">
+                                                <Link href={`${req.href}?action=delete#stergere`}>Șterge</Link>
+                                            </Button>
+                                        )}
+                                    </div>
                                 </TableCell>
                             </TableRow>
                         ))}
                         {rows.length === 0 && (
                             <TableRow>
                                 <TableCell colSpan={6} className="h-24 text-center text-slate-500">
-                                    Nicio cerere înregistrată.
+                                    {archived ? "Niciun formular arhivat." : "Nicio cerere înregistrată."}
                                 </TableCell>
                             </TableRow>
                         )}

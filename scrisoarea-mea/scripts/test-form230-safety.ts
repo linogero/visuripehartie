@@ -60,7 +60,7 @@ async function run() {
     process.env.TURSO_DATABASE_URL = `file:${join(tempDir, "fixture.db")}`
     delete process.env.TURSO_AUTH_TOKEN
     const { default: prisma } = await import("../src/lib/prisma")
-    const { archiveUnfiledForm230 } = await import("../src/lib/form230-admin")
+    const { archiveUnfiledForm230, deleteUnfiledForm230 } = await import("../src/lib/form230-admin")
     try {
         await prisma.$executeRawUnsafe(`CREATE TABLE TaxRedirectionRequest (id TEXT PRIMARY KEY, type TEXT, status TEXT, updatedAt DATETIME)`)
         await prisma.$executeRawUnsafe(`CREATE TABLE ActionLog (id TEXT PRIMARY KEY, actorType TEXT, actorId TEXT, actionType TEXT, targetType TEXT, targetId TEXT, metadata TEXT, createdAt DATETIME DEFAULT CURRENT_TIMESTAMP)`)
@@ -72,6 +72,16 @@ async function run() {
         assert.deepEqual(await prisma.$queryRaw`SELECT status FROM TaxRedirectionRequest WHERE id='available'`, [{ status: "CANCELLED" }])
         assert.equal(await prisma.actionLog.count(), 1)
         assert.equal(await prisma.taxRedirectionRequest.count({ where: { status: { not: "CANCELLED" } } }), 3)
+        await prisma.$executeRaw`INSERT INTO TaxRedirectionRequest VALUES ('delete-active', 'INDIVIDUAL_230', 'SUBMITTED', CURRENT_TIMESTAMP), ('legacy-archive', 'INDIVIDUAL_230', 'CANCELLED', CURRENT_TIMESTAMP)`
+        for (const id of ["filed", "ready", "company", "missing", "legacy-archive"]) {
+            assert.equal(await deleteUnfiledForm230(id, "admin-fixture"), false, id)
+        }
+        assert.equal(await deleteUnfiledForm230("delete-active", "admin-fixture"), true)
+        assert.equal(await deleteUnfiledForm230("available", "admin-fixture"), true)
+        assert.equal(await deleteUnfiledForm230("available", "admin-fixture"), false)
+        assert.equal(await prisma.actionLog.count({ where: { actionType: "FORM230_DELETED" } }), 2)
+        assert.equal(await prisma.taxRedirectionRequest.count(), 4)
+
     } finally { await prisma.$disconnect(); await rm(tempDir, { recursive: true, force: true }) }
     console.log("Form 230: validation, PDF, private receipt, and safe archival passed.")
 }
