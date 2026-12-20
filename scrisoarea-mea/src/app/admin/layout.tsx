@@ -1,4 +1,5 @@
 import { logoutAdmin } from "@/app/actions/auth-actions"
+import { AdminLogoutButton } from "@/components/admin/admin-logout-button"
 import { getSession } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import Link from "next/link"
@@ -56,7 +57,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                     </form>
                 </div>
             </aside>
-            <main className="p-8 h-screen overflow-y-auto">{children}</main>
+            <div className="flex h-screen min-h-0 flex-col">
+                <div className="flex shrink-0 justify-end px-8 pt-6">
+                    <AdminLogoutButton />
+                </div>
+                <main className="flex-1 overflow-y-auto px-8 pb-8">{children}</main>
+            </div>
         </div>
     )
 }

@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card } from "@/components/ui/card"
-import { ImageIcon } from "lucide-react"
+import { ImageIcon, Trash2 } from "lucide-react"
 import type { WishlistItem } from "@/lib/letter-items"
 
 interface CampaignSummary {
@@ -61,6 +61,10 @@ export default function EditScrisoareForm({
 
     const addItem = () => {
         if (items.length < 5) setItems([...items, { name: "", size: "", estimatedValue: 0, quantity: 1 }])
+    }
+
+    const removeItem = (index: number) => {
+        setItems(items.filter((_, i) => i !== index))
     }
 
     const updateItem = (index: number, field: string, val: unknown) => {
@@ -297,6 +301,16 @@ export default function EditScrisoareForm({
                                             min="1"
                                         />
                                     </div>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="shrink-0 text-slate-500 hover:text-red-700"
+                                        onClick={() => removeItem(idx)}
+                                        aria-label={`Șterge obiectul ${idx + 1}`}
+                                    >
+                                        <Trash2 className="w-4 h-4" />
+                                    </Button>
                                 </div>
                             ))}
                             {items.length < 5 && (

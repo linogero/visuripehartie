@@ -33,6 +33,7 @@ import {
 } from "@/lib/individual-cases-partner"
 
 import PartnerActionsPanel from "@/components/partner-actions-panel"
+import { LetterPhotoZoom } from "@/components/letters/letter-photo-zoom"
 import { Button } from "@/components/ui/button"
 
 export const revalidate = 3600
@@ -306,19 +307,10 @@ export default async function ScrisoarePage({ params }: { params: Promise<{ id: 
                                     />
                                 </div>
                             ) : (
-                                <div className="aspect-[4/3] relative w-full bg-slate-100 overflow-hidden flex items-center justify-center">
-                                    {/* Blurred Background for professional fill */}
-                                    <div
-                                        className="absolute inset-0 bg-cover bg-center blur-2xl opacity-60 scale-110"
-                                        style={{ backgroundImage: `url(${letter.originalImgUrl})` }}
-                                    ></div>
-                                    {/* Main Image */}
-                                    <img
-                                        src={letter.originalImgUrl}
-                                        alt={`Scrisorica lui ${letter.childFirstName}`}
-                                        className="relative w-full h-full object-contain z-10 drop-shadow-xl"
-                                    />
-                                </div>
+                                <LetterPhotoZoom
+                                    src={letter.originalImgUrl}
+                                    alt={`Scrisoarea lui ${letter.childFirstName}`}
+                                />
                             )}
                         </section>
 
