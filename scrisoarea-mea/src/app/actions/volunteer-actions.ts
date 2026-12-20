@@ -3,7 +3,12 @@
 import { randomUUID, randomBytes } from "crypto"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
+import { getSession } from "@/lib/auth"
+import { sendVolunteerInvitation } from "@/lib/email"
+import { agreementDocument, normalizeSigner, HOST_SIGNER } from "@/lib/volunteer-agreement"
+import { hashDocument, acceptanceEvidence } from "@/lib/volunteer-agreement-evidence"
 import sharp from "sharp"
+import { PDFDocument } from "pdf-lib"
 import prisma from "@/lib/prisma"
 import { affirmation, requireActiveVolunteer, requireVolunteerAdmin, textField, todayRomania, validDay } from "@/lib/volunteer-access"
 import { serializeWishlistItems } from "@/lib/letter-items"
@@ -16,55 +21,126 @@ function refresh() {
     revalidatePath(volunteerPath)
 }
 
+// Sending is separate from the durable offer: provider failures never erase the invitation.
+async function deliverInvitation(id: string) {
+    const v = await prisma.volunteer.findUniqueOrThrow({where:{id},include:{agreement:true,invitation:true}})
+    if (v.status !== "INVITED" || !v.agreement || v.agreement.volunteerSignedAt) throw new Error("Invitația nu este disponibilă.")
+    const now = new Date()
+    const result = await prisma.volunteerInvitation.updateMany({
+        where:{volunteerId:id,OR:[{attemptedAt:null},{attemptedAt:{lt:new Date(now.valueOf()-30_000)}}]},
+        data:{status:"SENDING",attemptedAt:now,providerId:null,sentAt:null},
+    })
+    if (!result.count) throw new Error("Așteaptă înainte să retrimiți invitația.")
+    try {
+        const response = await sendVolunteerInvitation({to:v.email,name:v.name,test:v.agreement.mode==="TEST",idempotencyKey:"volunteer-"+id+"-"+now.getTime()})
+        if (!response?.id) throw new Error("Furnizorul nu a confirmat acceptarea.")
+        await prisma.volunteerInvitation.updateMany({where:{volunteerId:id,attemptedAt:now},data:{status:"SENT",providerId:response.id,sentAt:new Date()}})
+    } catch {
+        await prisma.volunteerInvitation.updateMany({where:{volunteerId:id,attemptedAt:now},data:{status:"FAILED"}})
+        refresh()
+        return {ok:false, message:"Contractul a fost salvat, dar emailul nu a putut fi trimis. Deschide dosarul și retrimite invitația."}
+    }
+    refresh()
+    return {ok:true,message:"Oferta a fost salvată. Resend a acceptat emailul pentru livrare."}
+}
+
 export async function inviteVolunteer(form: FormData) {
-    await requireVolunteerAdmin()
+    const admin = await requireVolunteerAdmin()
     const email = textField(form, "email", 254).toLowerCase()
     const name = textField(form, "name", 150)
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Email invalid.")
-    await prisma.volunteer.create({ data: { email, name } })
-    refresh()
+    const terms = readOfferTerms(form, name, email)
+    const existing = await prisma.volunteer.findUnique({where:{email},include:{agreement:true}})
+    if (existing && (existing.status !== "INVITED" || existing.agreement || existing.signedConfirmedAt)) throw new Error("Există deja o invitație sau un contract.")
+    const mode = form.get("testMode")==="on" ? "TEST" : "REAL"
+    const document = (mode==="TEST" ? "TEST – DOCUMENT DEMONSTRATIV, FĂRĂ VALOARE CONTRACTUALĂ. Nu este permisă activitate reală.\n\n" : "PROIECT DE CONTRACT – necesită semnături valabile înainte de activitate.\n\n")+agreementDocument(terms)
+    const now = new Date()
+    const id = await prisma.$transaction(async tx => {
+        const data = offerFields(terms)
+        const volunteer = existing
+            ? await tx.volunteer.update({where:{id:existing.id,status:"INVITED",updatedAt:existing.updatedAt},data:{...data,name}})
+            : await tx.volunteer.create({data:{...data,email,name}})
+        await tx.volunteerAgreement.create({data:{
+            volunteerId:volunteer.id,mode,document,documentHash: hashDocument(document),hostSigner:HOST_SIGNER,hostSignerId:admin.id,hostSignedAt:now,
+        }})
+        await tx.volunteerInvitation.upsert({where:{volunteerId:volunteer.id},create:{volunteerId:volunteer.id},update:{status:"PENDING",attemptedAt:null}})
+        return volunteer.id
+    })
+    return await deliverInvitation(id)
 }
 
-export async function prepareVolunteer(id: string, form: FormData) {
-    await requireVolunteerAdmin()
-    const contractDate = textField(form, "contractDate", 10)
-    const startDate = textField(form, "startDate", 10)
-    const endDate = textField(form, "endDate", 10)
-    if (![contractDate, startDate, endDate].every(validDay) || contractDate > startDate || startDate > endDate) {
-        throw new Error("Perioadă contractuală invalidă.")
-    }
-    const updated = await prisma.volunteer.updateMany({
-        where: { id, status: "INVITED" },
-        data: {
-            identification: textField(form, "identification", 200),
-            contractNumber: textField(form, "contractNumber", 60),
-            contractDate, startDate, endDate,
-            coordinator: textField(form, "coordinator", 150),
-            representative: textField(form, "representative", 150),
-            hostName: textField(form, "hostName", 180),
-            hostAddress: textField(form, "hostAddress", 250),
-            hostCui: textField(form, "hostCui", 30),
-        },
-    })
-    if (!updated.count) throw new Error("Contractul nu mai poate fi modificat.")
-    refresh()
+function readOfferTerms(form: FormData, name: string, email: string) {
+    affirmation(form,"hostSigned")
+    if (normalizeSigner(textField(form,"hostSigner",150)) !== normalizeSigner(HOST_SIGNER)) throw new Error("Confirmă numele reprezentantului.")
+    const startDate = textField(form,"startDate",10), endDate = textField(form,"endDate",10)
+    if (![startDate,endDate].every(validDay) || startDate < todayRomania() || endDate < startDate) throw new Error("Perioadă invalidă.")
+    const hostAddress = textField(form,"hostAddress",250)
+    if (hostAddress.length < 10 || /^rom[aâ]nia$/i.test(hostAddress)) throw new Error("Sediul complet este obligatoriu.")
+    return {name,email,contractNumber:(form.get("testMode")==="on"?"TEST-":"VOL-")+todayRomania().slice(0,4)+"-"+randomUUID().slice(0,12).toUpperCase(),startDate,endDate,
+        coordinator:textField(form,"coordinator",150),coordinatorContact:textField(form,"coordinatorContact",200),
+        hostName:textField(form,"hostName",180),hostCui:textField(form,"hostCui",30),hostAddress,
+        schedule:textField(form,"schedule",200)}
+}
+function offerFields(t: ReturnType<typeof readOfferTerms>) {
+    return {contractNumber:t.contractNumber,contractDate:null,startDate:t.startDate,endDate:t.endDate,coordinator:t.coordinator,
+        representative:HOST_SIGNER,hostName:t.hostName,hostCui:t.hostCui,hostAddress:t.hostAddress,identification:null}
 }
 
-export async function activateVolunteer(id: string, form: FormData) {
+export async function resendVolunteerInvitation(id: string) {
     await requireVolunteerAdmin()
-    affirmation(form, "signed")
-    const v = await prisma.volunteer.findUniqueOrThrow({ where: { id } })
-    if (v.status !== "INVITED" || !v.contractNumber || !v.contractDate || !v.identification ||
-        !v.startDate || !v.endDate || !v.coordinator || !v.representative ||
-        !v.hostName || !v.hostAddress || !v.hostCui || v.endDate < todayRomania() ||
-        v.contractDate > todayRomania()) throw new Error("Completează și verifică documentele înainte de activare.")
-    const user = await prisma.user.findUnique({ where: { email: v.email } })
-    if (!user?.emailVerified || user.role !== "DONOR") throw new Error("Este necesar un cont standard cu email verificat.")
-    const result = await prisma.volunteer.updateMany({
-        where: { id, status: "INVITED", updatedAt: v.updatedAt },
-        data: { userId: user.id, status: "ACTIVE", signedConfirmedAt: new Date() },
+    return await deliverInvitation(id)
+}
+
+export async function acceptVolunteerAgreement(expectedHash: string, form: FormData) {
+    const session = await getSession()
+    if (!session?.emailVerified || session.role !== "DONOR") throw new Error("Este necesar un cont standard verificat.")
+    affirmation(form,"signed")
+    affirmation(form,"adult")
+    affirmation(form,"instructed")
+    const v = await prisma.volunteer.findUnique({where:{email:session.email.toLowerCase()},include:{agreement:true}})
+    const agreement = v?.agreement
+    if (!v || v.status!=="INVITED" || v.userId || !agreement || agreement.volunteerSignedAt || !v.startDate || !v.endDate ||
+        v.endDate < todayRomania() || agreement.documentHash!==expectedHash || hashDocument(agreement.document)!==expectedHash) throw new Error("Contract indisponibil.")
+    const signer = textField(form,"signer",150)
+    if (normalizeSigner(signer)!==normalizeSigner(v.name)) throw new Error("Introdu numele complet din contract; contactează echipa pentru corecții.")
+    const identification = agreement.mode==="TEST" ? "Domiciliu demonstrativ (TEST)" : textField(form,"identification",200)
+    const signedAt = new Date()
+    const acceptanceHash = acceptanceEvidence(expectedHash,signer,session.id,signedAt,identification)
+    await prisma.$transaction(async tx=>{
+        const accepted = await tx.volunteerAgreement.updateMany({where:{volunteerId:v.id,documentHash:expectedHash,volunteerSignedAt:null},data:{
+            volunteerSigner:signer,volunteerSignerId:session.id,volunteerSignedAt:signedAt,identification,acceptanceHash,
+        }})
+        if (!accepted.count) throw new Error("Contract deja semnat.")
+        const bound = await tx.volunteer.updateMany({where:{id:v.id,status:"INVITED",userId:null,updatedAt:v.updatedAt},data:agreement.mode==="TEST"?{
+            userId:session.id,status:"ACTIVE",signedConfirmedAt:signedAt,contractDate:todayRomania(),identification,
+            startDate:v.startDate! < todayRomania() ? todayRomania() : v.startDate,
+        }:{identification}})
+        if (!bound.count) throw new Error("Invitația a fost modificată.")
     })
-    if (!result.count) throw new Error("Înregistrarea a fost modificată. Reîncarcă pagina.")
+    refresh()
+    revalidatePath("/voluntariat/inregistrare")
+}
+
+// Interim real-account path until the qualified signing provider is connected.
+export async function activateVerifiedLegalContract(id:string, form:FormData) {
+    const admin=await requireVolunteerAdmin()
+    affirmation(form,"legallySigned")
+    const file=form.get("signedPdf")
+    if (!(file instanceof File) || file.type!=="application/pdf" || file.size<1 || file.size>2*1024*1024) throw new Error("PDF semnat, maximum 2 MB.")
+    const bytes=new Uint8Array(await file.arrayBuffer())
+    await PDFDocument.load(bytes)
+    const v=await prisma.volunteer.findUniqueOrThrow({where:{id},include:{agreement:{select:{mode:true,volunteerSignerId:true,volunteerSignedAt:true,legalConfirmedAt:true}}}})
+    const a=v.agreement
+    if (v.status!=="INVITED" || !a || a.mode!=="REAL" || !a.volunteerSignedAt || !a.volunteerSignerId || a.legalConfirmedAt || !v.startDate || !v.endDate || v.endDate<todayRomania()) throw new Error("Dosar indisponibil.")
+    const user=await prisma.user.findUnique({where:{id:a.volunteerSignerId}})
+    if(!user?.emailVerified || user.role!=="DONOR" || user.email.toLowerCase()!==v.email) throw new Error("Cont invalid.")
+    const now=new Date()
+    await prisma.$transaction(async tx=>{
+        const evidence=await tx.volunteerAgreement.updateMany({where:{volunteerId:id,legalConfirmedAt:null,mode:"REAL"},data:{legalPdf:bytes,legalAdminId:admin.id,legalConfirmedAt:now}})
+        if(!evidence.count) throw new Error("Dosarul a fost deja validat.")
+        const updated=await tx.volunteer.updateMany({where:{id,status:"INVITED",userId:null,updatedAt:v.updatedAt},data:{userId:user.id,status:"ACTIVE",signedConfirmedAt:now,contractDate:todayRomania(),startDate:v.startDate!<todayRomania()?todayRomania():v.startDate}})
+        if(!updated.count) throw new Error("Dosarul a fost modificat.")
+    })
     refresh()
 }
 
@@ -98,17 +174,20 @@ export async function updateOutreach(id: string, form: FormData) {
     const v = await requireActiveVolunteer()
     const status = textField(form, "status", 30)
     if (!["CONTACTED", "WAITING", "CONFIRMED", "DECLINED"].includes(status)) throw new Error("Status invalid.")
-    const result = await prisma.volunteerOutreach.updateMany({
-        where: { id, volunteerId: v.id },
-        data: { contactStatus: status, notes: textField(form, "notes", 500, false) || null },
+    await prisma.$transaction(async tx=>{
+        const result = await tx.volunteerOutreach.updateMany({
+            where: { id, volunteerId: v.id },
+            data: { contactStatus: status, notes: textField(form, "notes", 500, false) || null },
+        })
+        if (!result.count) throw new Error("Contact indisponibil.")
+        await tx.volunteerInstitutionReview.deleteMany({where:{outreachId:id}})
     })
-    if (!result.count) throw new Error("Contact indisponibil.")
     refresh()
 }
 
 export async function submitVolunteerLetter(outreachId: string, form: FormData) {
     const v = await requireActiveVolunteer()
-    const outreach = await prisma.volunteerOutreach.findFirst({ where: { id: outreachId, volunteerId: v.id, contactStatus: "CONFIRMED" } })
+    const outreach = await prisma.volunteerOutreach.findFirst({ where: { id: outreachId, volunteerId: v.id, contactStatus: "CONFIRMED", OR:[{review:null},{review:{status:"APPROVED"}}] } })
     if (!outreach) throw new Error("Este necesară o confirmare din partea instituției.")
     affirmation(form, "redacted")
     affirmation(form, "authorized")
@@ -129,6 +208,7 @@ export async function submitVolunteerLetter(outreachId: string, form: FormData) 
     if (image.length > 700_000) throw new Error("Imaginea procesată este prea mare. Redimensioneaz-o și încearcă din nou.")
     // Re-check after processing to prevent upload after suspension.
     await requireActiveVolunteer()
+    if (!await prisma.volunteerOutreach.findFirst({where:{id:outreachId,volunteerId:v.id,contactStatus:"CONFIRMED",OR:[{review:null},{review:{status:"APPROVED"}}]}})) throw new Error("Dosarul nu mai este disponibil.")
     await prisma.volunteerLetterIntake.create({ data: {
         outreachId, childAlias, childAge: age, story, wishList, authorization, image: new Uint8Array(image),
     } })
@@ -164,6 +244,14 @@ export async function reviewVolunteerWork(id: string, form: FormData) {
     refresh()
 }
 
+export async function approveTestLetter(id:string,form:FormData) {
+    const admin=await requireVolunteerAdmin()
+    affirmation(form,"verified")
+    const updated=await prisma.volunteerLetterIntake.updateMany({where:{id,status:"PENDING",outreach:{contactStatus:"CONFIRMED",review:{status:"APPROVED"},volunteer:{agreement:{mode:"TEST"}}}},data:{status:"APPROVED",reviewedById:admin.id,reviewedAt:new Date()}})
+    if(!updated.count) throw new Error("Scrisoare de test indisponibilă.")
+    refresh()
+}
+
 export async function rejectVolunteerLetter(id: string, form: FormData) {
     const admin = await requireVolunteerAdmin()
     const updated = await prisma.volunteerLetterIntake.updateMany({
@@ -174,10 +262,26 @@ export async function rejectVolunteerLetter(id: string, form: FormData) {
     refresh()
 }
 
+export async function reviewOutreach(id: string, form: FormData) {
+    const admin = await requireVolunteerAdmin()
+    const status = textField(form,"status",20)
+    if (!["APPROVED","REJECTED"].includes(status)) throw new Error("Decizie invalidă.")
+    const outreach = await prisma.volunteerOutreach.findUniqueOrThrow({where:{id}})
+    if (status==="APPROVED") {
+        affirmation(form,"verified")
+        if (outreach.contactStatus!=="CONFIRMED") throw new Error("Contactul nu este confirmat.")
+    }
+    const note = textField(form,"note",500,status==="REJECTED")
+    await prisma.volunteerInstitutionReview.upsert({where:{outreachId:id},create:{outreachId:id,status,note,reviewedById:admin.id,reviewedAt:new Date()},update:{status,note,reviewedById:admin.id,reviewedAt:new Date()}})
+    refresh()
+}
+
 export async function verifyOutreachInstitution(outreachId: string, form: FormData) {
     await requireVolunteerAdmin()
     affirmation(form, "verified")
-    const outreach = await prisma.volunteerOutreach.findUniqueOrThrow({ where: { id: outreachId } })
+    const outreach = await prisma.volunteerOutreach.findUniqueOrThrow({ where: { id: outreachId },include:{review:true,volunteer:{include:{agreement:{select:{mode:true}}}}} })
+    if (outreach.volunteer.agreement?.mode==="TEST") throw new Error("Test: nu se creează instituții reale.")
+    if (outreach.review?.status!== "APPROVED") throw new Error("Aprobă întâi dosarul instituției.")
     if (outreach.contactStatus !== "CONFIRMED") throw new Error("Contactul nu este confirmat.")
     const candidates = await prisma.institution.findMany({ where: { cui: { not: null } }, select: { cui: true } })
     if (candidates.some(i => i.cui?.replace(/^RO\s*/i, "").replace(/\s/g, "") === outreach.cui)) {
@@ -218,7 +322,9 @@ export async function importVolunteerLetter(id: string, form: FormData) {
     const admin = await requireVolunteerAdmin()
     affirmation(form, "verified")
     const institutionId = textField(form, "institutionId", 100)
-    const intake = await prisma.volunteerLetterIntake.findUniqueOrThrow({ where: { id }, include: { outreach: true } })
+    const intake = await prisma.volunteerLetterIntake.findUniqueOrThrow({ where: { id }, include: { outreach: {include:{review:true,volunteer:{include:{agreement:{select:{mode:true}}}}}} } })
+    if (intake.outreach.volunteer.agreement?.mode==="TEST") throw new Error("Test: importul public este blocat.")
+    if (intake.outreach.review?.status!=="APPROVED" || intake.outreach.contactStatus!=="CONFIRMED") throw new Error("Dosarul instituției necesită aprobare.")
     const institution = await prisma.institution.findUnique({ where: { id: institutionId } })
     if (!institution?.verified || !institution.cui || institution.cui.replace(/^RO\s*/i, "").replace(/\s/g, "") !== intake.outreach.cui) {
         throw new Error("Instituția trebuie verificată și să aibă CUI-ul confirmat în dosar.")
@@ -227,6 +333,8 @@ export async function importVolunteerLetter(id: string, form: FormData) {
     if (!wishes.length || wishes.length > 5 || wishes.some(x => x.length > 100)) throw new Error("Sunt permise 1-5 obiecte (maxim 100 caractere per obiect).")
     const scrisoareId = randomUUID()
     await prisma.$transaction(async tx => {
+        const approved = await tx.volunteerOutreach.findFirst({where:{id:intake.outreachId,contactStatus:"CONFIRMED",review:{status:"APPROVED"}}})
+        if (!approved) throw new Error("Dosarul instituției necesită aprobare.")
         const updated = await tx.volunteerLetterIntake.updateMany({
             where: { id, status: "PENDING", scrisoareId: null },
             data: { status: "IMPORTED", scrisoareId, reviewedById: admin.id, reviewedAt: new Date() },
@@ -258,7 +366,8 @@ export async function completeVolunteer(id: string) {
 
 export async function issueVolunteerCertificate(id: string, form: FormData) {
     const admin = await requireVolunteerAdmin()
-    const v = await prisma.volunteer.findUniqueOrThrow({ where: { id }, include: { workLogs: true } })
+    const v = await prisma.volunteer.findUniqueOrThrow({ where: { id }, include: { workLogs: true, agreement:{select:{mode:true}} } })
+    if (v.agreement?.mode==="TEST") throw new Error("Certificatul oficial nu este emis în modul TEST.")
     if (v.status !== "COMPLETED" || !v.signedConfirmedAt || v.workLogs.some(x => x.status === "PENDING")) throw new Error("Încheie contractul și verifică toate pontajele.")
     const logs = v.workLogs.filter(x => x.status === "APPROVED").sort((a,b) => a.day.localeCompare(b.day))
     const minutes = logs.reduce((sum, item) => sum + item.minutes, 0)

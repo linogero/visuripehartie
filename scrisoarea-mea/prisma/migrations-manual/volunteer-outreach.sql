@@ -119,3 +119,40 @@ CREATE UNIQUE INDEX IF NOT EXISTS "VolunteerCertificate_number_key" ON "Voluntee
 
 -- CreateIndex
 CREATE UNIQUE INDEX IF NOT EXISTS "VolunteerCertificate_code_key" ON "VolunteerCertificate"("code");
+
+CREATE TABLE IF NOT EXISTS "VolunteerInvitation" (
+    "volunteerId" TEXT NOT NULL PRIMARY KEY,
+    "status" TEXT NOT NULL DEFAULT 'PENDING',
+    "attemptedAt" DATETIME,
+    "sentAt" DATETIME,
+    "providerId" TEXT,
+    CONSTRAINT "VolunteerInvitation_volunteerId_fkey" FOREIGN KEY ("volunteerId") REFERENCES "Volunteer" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS "VolunteerAgreement" (
+    "volunteerId" TEXT NOT NULL PRIMARY KEY,
+    "mode" TEXT NOT NULL DEFAULT 'TEST',
+    "document" TEXT NOT NULL,
+    "documentHash" TEXT NOT NULL,
+    "hostSigner" TEXT NOT NULL,
+    "hostSignerId" TEXT NOT NULL,
+    "hostSignedAt" DATETIME NOT NULL,
+    "volunteerSigner" TEXT,
+    "volunteerSignerId" TEXT,
+    "volunteerSignedAt" DATETIME,
+    "identification" TEXT,
+    "acceptanceHash" TEXT,
+    "legalPdf" BLOB,
+    "legalAdminId" TEXT,
+    "legalConfirmedAt" DATETIME,
+    CONSTRAINT "VolunteerAgreement_volunteerId_fkey" FOREIGN KEY ("volunteerId") REFERENCES "Volunteer" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS "VolunteerInstitutionReview" (
+    "outreachId" TEXT NOT NULL PRIMARY KEY,
+    "status" TEXT NOT NULL,
+    "note" TEXT,
+    "reviewedById" TEXT NOT NULL,
+    "reviewedAt" DATETIME NOT NULL,
+    CONSTRAINT "VolunteerInstitutionReview_outreachId_fkey" FOREIGN KEY ("outreachId") REFERENCES "VolunteerOutreach" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);

@@ -1,3 +1,4 @@
+import prisma from "@/lib/prisma"
 import { getSession } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { getDonorDashboardData } from "@/lib/donor-data"
@@ -23,7 +24,7 @@ export default async function DonorProfilePage({
     if (!session.emailVerified) redirect("/verify-email")
 
     const { donatie } = await searchParams
-    const data = await getDonorDashboardData(session.id)
+    const [data, volunteer] = await Promise.all([getDonorDashboardData(session.id),prisma.volunteer.findUnique({where:{email:session.email.toLowerCase()},select:{status:true,userId:true}})])
     if (!data) return <div>Incarcare...</div>
 
     const { stats, recentDonations, impactGallery } = data
@@ -60,6 +61,7 @@ export default async function DonorProfilePage({
             </div>
 
             <div className="max-w-5xl mx-auto px-4 -mt-16 space-y-12">
+                {volunteer && <Card className="shadow-sm"><CardContent className="p-5 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold text-lg">Spațiul tău de voluntariat</h2><p className="text-sm text-slate-600">Contract, instituții, scrisori și pontaje.</p></div><Button asChild><Link href={volunteer.status==="INVITED"?"/voluntariat/inregistrare":"/voluntariat"}>{volunteer.status==="INVITED"?"Finalizează înregistrarea":"Deschide portalul"}</Link></Button></CardContent></Card>}
                 <Suspense fallback={<p id="donatie-lunara" className="text-sm text-neutral-600">Se încarcă donația lunară…</p>}>
                     <MonthlyDonationManagement profile={session} result={typeof donatie === "string" ? donatie : undefined} />
                 </Suspense>

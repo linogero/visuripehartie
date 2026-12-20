@@ -663,6 +663,8 @@ model Volunteer {
   outreaches        VolunteerOutreach[]
   workLogs          VolunteerWorkLog[]
   certificate       VolunteerCertificate?
+  agreement         VolunteerAgreement?
+  invitation        VolunteerInvitation?
 }
 
 model VolunteerOutreach {
@@ -681,6 +683,7 @@ model VolunteerOutreach {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   letters        VolunteerLetterIntake[]
+  review         VolunteerInstitutionReview?
   @@index([volunteerId])
 }
 
@@ -740,4 +743,41 @@ model ImpactAttribution {
   displayName String?
   consentAt   DateTime?
   deliveredAt DateTime?
+}
+
+model VolunteerInvitation {
+  volunteerId String @id
+  volunteer Volunteer @relation(fields: [volunteerId], references: [id], onDelete: Restrict)
+  status String @default("PENDING")
+  attemptedAt DateTime?
+  sentAt DateTime?
+  providerId String?
+}
+
+model VolunteerAgreement {
+  volunteerId String @id
+  volunteer Volunteer @relation(fields: [volunteerId], references: [id], onDelete: Restrict)
+  mode String @default("TEST")
+  document String
+  documentHash String
+  hostSigner String
+  hostSignerId String
+  hostSignedAt DateTime
+  volunteerSigner String?
+  volunteerSignerId String?
+  volunteerSignedAt DateTime?
+  identification String?
+  acceptanceHash String?
+  legalPdf Bytes?
+  legalAdminId String?
+  legalConfirmedAt DateTime?
+}
+
+model VolunteerInstitutionReview {
+  outreachId String @id
+  outreach VolunteerOutreach @relation(fields: [outreachId], references: [id], onDelete: Restrict)
+  status String
+  note String?
+  reviewedById String
+  reviewedAt DateTime
 }

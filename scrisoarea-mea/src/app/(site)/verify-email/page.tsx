@@ -21,8 +21,8 @@ function VerifyEmailInner() {
     const error = params.get("error")
     const [pending, startTransition] = useTransition()
     const lastSentAt = useRef(0)
-    const loginHref = portal === "partner" ? "/partner/login" : "/login"
-    const callbackURL = portal === "partner" ? "/partner/pending-approval" : "/profil"
+    const loginHref = portal === "partner" ? "/partner/login" : portal === "volunteer" ? "/login?returnTo=/voluntariat/inregistrare" : "/login"
+    const callbackURL = portal === "partner" ? "/partner/pending-approval" : portal === "volunteer" ? "/voluntariat/inregistrare" : "/profil"
 
     function resend() {
         if (!email) {

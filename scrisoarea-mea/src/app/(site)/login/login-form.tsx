@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -81,7 +81,7 @@ export function DonorLoginCard({
         try {
             const { error: err } = await authClient.sendVerificationEmail({
                 email,
-                callbackURL: "/profil",
+                callbackURL: safeReturn(returnTo),
             })
             if (err) {
                 toast.error(err.message || "Nu am putut retrimite emailul.")

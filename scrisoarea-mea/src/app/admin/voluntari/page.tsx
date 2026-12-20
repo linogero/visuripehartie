@@ -1,9 +1,11 @@
 import Link from "next/link"
 import prisma from "@/lib/prisma"
 import { requireVolunteerAdmin, todayRomania } from "@/lib/volunteer-access"
-import { inviteVolunteer, prepareVolunteer, activateVolunteer, suspendVolunteer, completeVolunteer, reviewVolunteerWork, rejectVolunteerLetter, importVolunteerLetter, issueVolunteerCertificate, revokeVolunteerCertificate, verifyOutreachInstitution, linkOutreachPartner } from "@/app/actions/volunteer-actions"
+import { resendVolunteerInvitation, reviewOutreach, activateVerifiedLegalContract, approveTestLetter, suspendVolunteer, completeVolunteer, reviewVolunteerWork, rejectVolunteerLetter, importVolunteerLetter, issueVolunteerCertificate, revokeVolunteerCertificate, verifyOutreachInstitution, linkOutreachPartner } from "@/app/actions/volunteer-actions"
 import { VolunteerForm } from "@/components/volunteer/form"
 import { Area, Confirm, Field, button, contactLabels, duration, field, panel, statusLabels } from "@/components/volunteer/fields"
+import { VolunteerInviteForm } from "@/components/volunteer/invite-form"
+import { SITE_EMAIL } from "@/lib/seo/site"
 import { getSponsorshipBeneficiary } from "@/lib/sponsorship/beneficiary"
 
 export const dynamic = "force-dynamic"
@@ -12,14 +14,19 @@ export default async function AdminVolunteersPage() {
     await requireVolunteerAdmin()
     const [volunteers, institutions] = await Promise.all([
         prisma.volunteer.findMany({ orderBy: { createdAt: "desc" }, include: {
-            certificate: true, workLogs: {orderBy:{day:"desc"}},
-            outreaches: {orderBy:{createdAt:"desc"}, include: { letters: { select: {
+            certificate: true, agreement:{select:{mode:true,hostSigner:true,hostSignedAt:true,volunteerSigner:true,volunteerSignedAt:true,legalConfirmedAt:true}}, invitation:true, workLogs: {orderBy:{day:"desc"}},
+            outreaches: {orderBy:{createdAt:"desc"}, include: { review:true, letters: { select: {
                 id:true, childAlias:true, childAge:true, story:true, wishList:true, authorization:true, status:true, reviewNote:true, scrisoareId:true,
             } } } }
         } }),
         prisma.institution.findMany({select:{id:true,name:true,cui:true,verified:true,contactEmail:true,_count:{select:{users:true}}},orderBy:{name:"asc"}}),
     ])
     const host = getSponsorshipBeneficiary()
+    const defaults = {
+        name:"",email:"",startDate:todayRomania(),endDate:"",schedule:"",
+        coordinator:"Eugen Costachescu",coordinatorContact:SITE_EMAIL,
+        hostName:host.name,hostCui:host.cif,hostAddress:host.address === "Romania" ? "" : host.address,
+    }
     return <div className="space-y-6 max-w-5xl">
         <header><h1 className="text-2xl font-bold">Voluntari</h1><p className="text-sm text-slate-600">Registru, contacte instituționale, scrisori private, pontaj și documente.</p></header>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -27,50 +34,51 @@ export default async function AdminVolunteersPage() {
             <div className={panel}><span className="text-sm text-slate-500">Activi</span><p className="font-bold text-2xl">{volunteers.filter(v=>v.status==="ACTIVE").length}</p></div>
             <div className={panel}><span className="text-sm text-slate-500">Scrisori în verificare</span><p className="font-bold text-2xl">{volunteers.reduce((n,v)=>n+v.outreaches.flatMap(o=>o.letters).filter(l=>l.status==="PENDING").length,0)}</p></div>
         </div>
-        <section className={panel}><h2 className="text-lg font-semibold">Înregistrează invitația</h2>
-            <VolunteerForm action={inviteVolunteer}>
-                <div className="grid gap-3 sm:grid-cols-2"><Field name="name" label="Nume complet" maxLength={150}/><Field name="email" label="Email" type="email" maxLength={254}/></div>
-                <p className="text-sm text-slate-600">Trimite manual linkul /voluntariat. Persoana își creează contul standard și confirmă emailul. Accesul se activează doar după contract.</p>
-                <button className={button}>Adaugă în registru</button>
-            </VolunteerForm>
+        <section className={panel}><h2 className="text-lg font-semibold">Invită un voluntar</h2>
+            <VolunteerInviteForm defaults={defaults}/>
         </section>
         {volunteers.map(v => <details className={panel} key={v.id}>
-            <summary className="cursor-pointer font-semibold">{v.name} · {statusLabels[v.status]} · {v.outreaches.length} contacte</summary>
+            <summary className="cursor-pointer font-semibold">{v.name} {v.agreement?.mode==="TEST" && "· TEST"} · {statusLabels[v.status]} · {v.outreaches.length} contacte</summary>
             <div className="text-sm text-slate-600">{v.email} · {v.contractNumber || "Contract neînregistrat"} · {v.startDate || "?"} – {v.endDate || "?"}</div>
-            {v.status==="INVITED" && <>
-                <VolunteerForm action={prepareVolunteer.bind(null,v.id)} className="border rounded-lg p-4">
-                    <h3 className="font-semibold">Contract și anexe</h3>
-                    <p className="text-sm">Completează datele necesare. Nu încărca copii de acte. Verifică modelul și semnează documentele în afara aplicației.</p>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <Field name="identification" label="Date de identificare ale voluntarului (strict necesare)" value={v.identification} maxLength={200}/>
-                        <Field name="contractNumber" label="Număr contract în registru" value={v.contractNumber} maxLength={60}/>
-                        <Field name="contractDate" label="Data înregistrării" type="date" value={v.contractDate || todayRomania()}/>
-                        <Field name="startDate" label="Început activitate" type="date" value={v.startDate}/>
-                        <Field name="endDate" label="Final activitate" type="date" value={v.endDate}/>
-                        <Field name="coordinator" label="Coordonator desemnat" value={v.coordinator} maxLength={150}/>
-                        <Field name="representative" label="Reprezentant legal" value={v.representative} maxLength={150}/>
-                        <Field name="hostName" label="Denumire legală organizație" value={v.hostName || host.name} maxLength={180}/>
-                        <Field name="hostCui" label="CUI organizație" value={v.hostCui || host.cif} maxLength={30}/>
-                        <Field name="hostAddress" label="Sediu legal complet" value={v.hostAddress || ""} maxLength={250}/>
-                    </div>
-                    <button className={button}>Salvează datele contractului</button>
-                </VolunteerForm>
-                {v.contractNumber && <div className="border rounded-lg p-4 space-y-3">
-                    <a className="underline" href={`/api/voluntariat/document/${v.id}?kind=contract`}>Descarcă proiectul de contract și anexe PDF</a>
-                    <VolunteerForm action={activateVolunteer.bind(null,v.id)}>
-                        <Confirm name="signed">Am verificat identitatea/capacitatea voluntarului, am înregistrat contractul semnat și anexele, am predat exemplarul, am desemnat coordonatorul și am făcut instruirea de securitate/confidențialitate.</Confirm>
-                        <button className={button}>Activează accesul</button>
-                    </VolunteerForm>
-                </div>}
-            </>}
+            {v.status==="INVITED" && !v.agreement && <div className="border rounded-lg p-4 space-y-3">
+                <h3 className="font-semibold">Invitație veche, fără ofertă semnată</h3>
+                <VolunteerInviteForm defaults={{...defaults,name:v.name,email:v.email,startDate:v.startDate && v.startDate>=todayRomania()?v.startDate:defaults.startDate,endDate:v.endDate || "",hostAddress:v.hostAddress || defaults.hostAddress,coordinator:v.coordinator || defaults.coordinator}}/>
+            </div>}
+            {v.agreement && <div className="border rounded-lg p-4 space-y-3">
+                <h3 className="font-semibold">Contract și înregistrare</h3>
+                <p className="text-sm">{v.agreement.mode==="TEST"?"Ofertă demonstrativă confirmată de":"Proiect aprobat de"} {v.agreement.hostSigner} la {v.agreement.hostSignedAt.toLocaleString("ro-RO",{timeZone:"Europe/Bucharest"})}.</p>
+                <p className="text-sm">Email invitație: <strong>{v.invitation?.status==="SENT"?"Acceptat pentru livrare de Resend":v.invitation?.status==="FAILED"?"Trimitere eșuată. Poți retrimite.":v.invitation?.status==="SENDING"?"Trimitere în curs / de verificat":"Netrimis"}</strong>{v.invitation?.sentAt && " · "+v.invitation.sentAt.toLocaleString("ro-RO",{timeZone:"Europe/Bucharest"})}</p>
+                <p className="text-sm">{v.agreement.volunteerSignedAt ? "Acceptat în aplicație de "+v.agreement.volunteerSigner+" la "+v.agreement.volunteerSignedAt.toLocaleString("ro-RO",{timeZone:"Europe/Bucharest"}) : "Așteaptă confirmarea emailului și semnarea voluntarului."}</p>
+                <a className="underline text-sm" href={`/api/voluntariat/document/${v.id}?kind=contract`}>Descarcă documentul și evidența semnării</a>
+                {v.status==="INVITED" && <VolunteerForm action={resendVolunteerInvitation.bind(null,v.id)}><button className={button}>Retrimite invitația</button></VolunteerForm>}
+                {v.agreement.mode==="REAL" && !v.agreement.legalConfirmedAt && <p className="text-sm text-amber-800">Semnarea validă juridic este în așteptare. Acceptarea din cont nu înlocuiește semnătura calificată/avansată eligibilă.</p>}
+                {v.agreement.mode==="REAL" && v.agreement.volunteerSignedAt && !v.agreement.legalConfirmedAt && v.status==="INVITED" && <VolunteerForm action={activateVerifiedLegalContract.bind(null,v.id)}>
+                    <label className="block text-sm">Exemplar PDF complet, semnat valabil de ambele părți (max. 2 MB)<input className={field} type="file" name="signedPdf" accept="application/pdf" required/></label>
+                    <Confirm name="legallySigned">Am verificat identitatea, capacitatea, instruirea, semnăturile valabile ale ambelor părți, anexele și predarea exemplarului. Confirm înregistrarea înainte de activitate.</Confirm>
+                    <button className={button}>Validează contractul semnat și activează</button>
+                </VolunteerForm>}
+            </div>}
             {["INVITED","ACTIVE"].includes(v.status) && <VolunteerForm action={suspendVolunteer.bind(null,v.id)}><button className="text-sm underline text-red-700">Suspendă accesul</button></VolunteerForm>}
             {v.signedConfirmedAt && ["ACTIVE","SUSPENDED"].includes(v.status) && <VolunteerForm action={completeVolunteer.bind(null,v.id)}><button className={button}>Încheie activitatea și blochează accesul la dosare</button></VolunteerForm>}
             <section className="space-y-3 border-t pt-4"><h3 className="font-semibold">Contacte și scrisori</h3>
                 {v.outreaches.length===0 && <p className="text-sm text-slate-500">Niciun contact.</p>}
                 {v.outreaches.map(o => <details key={o.id} className="border rounded-lg p-3 space-y-3">
-                    <summary className="cursor-pointer font-medium">{o.name} · {contactLabels[o.contactStatus]} · {o.letters.length} scrisori</summary>
+                    <summary className="cursor-pointer font-medium">{o.name} · {contactLabels[o.contactStatus]} · {statusLabels[o.review?.status || "PENDING"]} · {o.letters.length} scrisori</summary>
                     <p className="text-sm">CUI {o.cui} · {o.city}, {o.county} · {o.contactName} · {o.contactEmail} · {o.contactPhone}</p><p className="text-sm">{o.notes}</p>
-                    {!institutions.some(i=>i.cui?.replace(/^RO\s*/i,"").replace(/\s/g,"")===o.cui) && o.contactStatus==="CONFIRMED" && <div className="border rounded p-3 space-y-3">
+                    <div className="rounded border p-3 space-y-2">
+                        <p className="text-sm font-semibold">Dosar instituție: {statusLabels[o.review?.status || "PENDING"]}</p>
+                        {o.review?.note && <p className="text-sm">{o.review.note}</p>}
+                        {o.contactStatus==="CONFIRMED" && <VolunteerForm action={reviewOutreach.bind(null,o.id)}>
+                            <input type="hidden" name="status" value="APPROVED"/>
+                            <Confirm name="verified">Am verificat independent datele instituției, CUI-ul și reprezentantul autorizat.</Confirm>
+                            <button className={button}>Aprobă instituția</button>
+                        </VolunteerForm>}
+                        <VolunteerForm action={reviewOutreach.bind(null,o.id)}>
+                            <input type="hidden" name="status" value="REJECTED"/>
+                            <Area name="note" label="Motivul respingerii"/><button className="text-sm text-red-700 underline">Respinge instituția</button>
+                        </VolunteerForm>
+                    </div>
+                    {v.agreement?.mode!=="TEST" && !institutions.some(i=>i.cui?.replace(/^RO\s*/i,"").replace(/\s/g,"")===o.cui) && o.contactStatus==="CONFIRMED" && o.review?.status==="APPROVED" && <div className="border rounded p-3 space-y-3">
                         <p className="text-sm text-amber-800">CUI nou. Administratorul poate înregistra instituția dacă a confirmat independent identitatea juridică și reprezentantul autorizat. Nu este necesar ca voluntarul să creeze cont în numele instituției.</p>
                         <VolunteerForm action={verifyOutreachInstitution.bind(null,o.id)}>
                             <div className="grid gap-3 sm:grid-cols-2"><Field name="legalName" label="Denumire legală verificată" value={o.name}/><Field name="publicName" label="Denumire publică aprobată" value={o.name}/>
@@ -80,7 +88,7 @@ export default async function AdminVolunteersPage() {
                             <button className={button}>Înregistrează instituția verificată</button>
                         </VolunteerForm>
                     </div>}
-                    {institutions.filter(i=>i.cui?.replace(/^RO\s*/i,"").replace(/\s/g,"")===o.cui).map(i=><div key={i.id} className="rounded border p-3 text-sm space-y-2">
+                    {v.agreement?.mode!=="TEST" && institutions.filter(i=>i.cui?.replace(/^RO\s*/i,"").replace(/\s/g,"")===o.cui).map(i=><div key={i.id} className="rounded border p-3 text-sm space-y-2">
                         <p>{i.name} · {i.verified ? "Verificată" : "În verificare"}</p>
                         {!i.verified && <Link className="underline" href="/admin/partners">Verifică în Parteneri</Link>}
                         {i.verified && !i._count.users && i.contactEmail && <VolunteerForm action={linkOutreachPartner.bind(null,i.id)}>
@@ -97,11 +105,13 @@ export default async function AdminVolunteersPage() {
                         {l.status==="PENDING" && <>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img className="max-w-full max-h-80 object-contain border bg-white" src={`/api/voluntariat/media/${l.id}`} alt="Scan anonimizat, privat"/>
-                            <VolunteerForm action={importVolunteerLetter.bind(null,l.id)}>
+                            {o.review?.status==="APPROVED" && o.contactStatus==="CONFIRMED" ? v.agreement?.mode==="TEST" ? <VolunteerForm action={approveTestLetter.bind(null,l.id)}>
+                                <Confirm name="verified">Confirm verificarea scrisorii demonstrative.</Confirm><button className={button}>Aprobă scrisoarea (TEST)</button>
+                            </VolunteerForm> : <VolunteerForm action={importVolunteerLetter.bind(null,l.id)}>
                                 <label className="block text-sm">Instituție verificată<select name="institutionId" required className={field}><option value="">Alege instituția</option>{institutions.filter(i=>i.verified && i.cui?.replace(/^RO\s*/i,"").replace(/\s/g,"")===o.cui).map(i=><option key={i.id} value={i.id}>{i.name} · {i.cui}</option>)}</select></label>
                                 <Confirm name="verified">Am verificat independent instituția și autorizarea; imaginea și textul sunt anonimizate, eligibile pentru moderare.</Confirm>
                                 <button className={button}>Importă în moderare (nu publică)</button>
-                            </VolunteerForm>
+                            </VolunteerForm> : <p className="text-sm text-amber-700">Aprobă întâi instituția.</p>}
                             <VolunteerForm action={rejectVolunteerLetter.bind(null,l.id)}><Area name="note" label="Motivul respingerii"/><button className="text-sm text-red-700 underline">Respinge și elimină scanul privat</button></VolunteerForm>
                         </>}
                         {l.reviewNote && <p className="text-sm">{l.reviewNote}</p>}
@@ -120,8 +130,8 @@ export default async function AdminVolunteersPage() {
                 <p className="text-sm font-medium">Total aprobat: {duration(v.workLogs.filter(l=>l.status==="APPROVED").reduce((n,l)=>n+l.minutes,0))}</p>
             </section>
             <section className="space-y-3 border-t pt-4"><h3 className="font-semibold">Documente</h3>
-                {v.contractNumber && <a className="block underline text-sm" href={`/api/voluntariat/document/${v.id}?kind=contract`}>Contract și anexe PDF (model)</a>}
-                {v.status==="COMPLETED" && !v.certificate && <VolunteerForm action={issueVolunteerCertificate.bind(null,v.id)}>
+                {v.contractNumber && <a className="block underline text-sm" href={`/api/voluntariat/document/${v.id}?kind=contract`}>Contract și anexe PDF</a>}
+                {v.agreement?.mode!=="TEST" && v.status==="COMPLETED" && !v.certificate && <VolunteerForm action={issueVolunteerCertificate.bind(null,v.id)}>
                     <Field name="number" label="Număr unic certificat în registru" maxLength={80}/><Area name="skills" label="Aptitudini dobândite, validate de coordonator" maxLength={1500}/>
                     <button className={button}>Înregistrează și generează certificatul + raport</button>
                 </VolunteerForm>}

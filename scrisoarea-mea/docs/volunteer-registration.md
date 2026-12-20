@@ -1,0 +1,14 @@
+# Volunteer onboarding
+
+- Admin approves an individual offer (representative Eugen Costachescu), chooses the period, confirms organization/address/coordinator and sends the invitation via Resend. The database records provider acceptance or failure; accepted does not mean delivered to inbox. Resend can be retried after 30 seconds; invitation is not a bearer grant.
+- Invite recipient creates a standard account with the invited email and confirms it through Better Auth, or signs in with an existing verified standard account. The registration route checks email, account role, invitation status, expiry and immutable document hash. The snapshot contains the contract and both sheets; explicit acceptance records the account, name, declared domicile (real mode only), timestamps and SHA-256.
+- **TEST**: simulates signatures, auto-activates the restricted private volunteer portal and allows admin review of synthetic institutions, letters and work. No real institution creation, public-letter import or official certificate. Admin/volunteer must use fictitious data.
+- **REAL**: email invitations and registration work; acceptance of a draft is not a valid electronic signature. The account stays invited until valid signatures have been obtained and an administrator uploads the complete signed PDF, verifies signatures/identity/capacity/instruction/copy delivery and registers the contract. The PDF is private and accessible to the parties. The app does not cryptographically validate PDF signatures; the admin must verify. Automatic real activation is intentionally blocked pending the signing-provider integration.
+- Law 78/2014 art. 11 makes written form a validity requirement; Law 214/2024 art. 4(3) requires qualifying advanced or qualified electronic signatures in this case. A provider with valid qualified or eligible advanced signatures must be integrated to remove the interim manual verification step. Do not treat typed name/email verification as a qualified signature.
+- Admin institution review is independent of volunteer contact status. Updates reset review; no letter import unless institution dossier is approved and the canonical institution is verified with matching CUI. The existing public letter moderation remains separate. Timesheets remain pending until admin approval.
+- Production migration adds three tables, preserves old records, checks existing schema and uses transactional DDL only. Preview builds do not write production data. Local browser QA uses a disposable SQLite database, synthetic addresses and a mock Resend transport only.
+
+## QA
+`node --import tsx scripts/volunteer-agreement.test.ts`
+`node --import tsx scripts/volunteer-outreach.test.ts`
+Use the disposable `file:/tmp/volunteer-qa-*.db` database and `VOLUNTEER_QA_MAIL=/tmp/volunteer-qa-*.jsonl` with `scripts/mock-volunteer-email.cjs` as a local Node preload for browser E2E. Never preload the mock in production.

@@ -408,3 +408,17 @@ export async function sendMonthlyCancellationEmail({
 <p>Echipa Visuri pe hârtie</p>`,
     })
 }
+
+export function sendVolunteerInvitation({to,name,test,idempotencyKey}:{to:string;name:string;test:boolean;idempotencyKey:string}) {
+    const url = absoluteUrl("/voluntariat/inregistrare")
+    return sendViaResend({
+        to, kind: "VOLUNTEER_INVITATION", subject: (test?"[TEST] ":"")+"Invitația ta de voluntariat | Visuri pe hârtie",
+        replyTo: SITE_EMAIL, idempotencyKey,
+        html: `<div style="font-family:system-ui,sans-serif;line-height:1.6;max-width:560px">
+        <h2>Bună, ${escapeHtml(name)}!</h2><p>Te invităm să te alături proiectului Visuri pe hârtie ca voluntar.</p>
+        <p>Accesează portalul, creează un cont cu această adresă de email (sau autentifică-te), confirmă emailul și citește documentul și anexele.</p>
+        <p>${test?"Acesta este un test al platformei, fără contract sau activitate reală. Folosește numai date fictive.":"Activitatea va începe după finalizarea și validarea semnăturilor contractului."}</p>
+        ${buttonHtml(escapeHtml(url),"Începe înregistrarea")}${fallbackLinkHtml(escapeHtml(url))}
+        <p>Cu drag,<br>Eugen Costachescu<br>Visuri pe hârtie</p></div>`,
+    })
+}

@@ -14,25 +14,28 @@ export default async function VolunteerPage() {
     if (!session) return <main className="max-w-3xl mx-auto p-6 py-16 space-y-4">
         <h1 className="text-3xl font-bold">Spațiu voluntari</h1>
         <p>Accesul este disponibil voluntarilor invitați de asociație, după verificarea emailului și semnarea contractului.</p>
-        <div className="flex gap-4"><Link className={button} href="/login?returnTo=/voluntariat">Autentificare</Link><Link className="underline" href="/register">Creează cont</Link></div>
+        <div className="flex gap-4"><Link className={button} href="/login?returnTo=/voluntariat">Autentificare</Link><Link className="underline" href="/voluntariat/inregistrare">Creează cont</Link></div>
     </main>
     const v = await getVolunteer()
     if (!v) return <main className="max-w-3xl mx-auto p-6 py-16 space-y-3">
         <h1 className="text-3xl font-bold">Spațiu voluntari</h1>
-        <p>{session.emailVerified ? "Contul nu are încă acces de voluntar. Coordonatorul îți va confirma activarea după încheierea contractului." : "Confirmă adresa ta de email înainte de activare."}</p>
+        <p>{session.emailVerified ? "Contul nu are încă acces de voluntar. Dacă ai o invitație, finalizează înregistrarea și semnează contractul." : "Confirmă adresa ta de email înainte de activare."}</p>
+        <Link className={button} href="/voluntariat/inregistrare">Finalizează înregistrarea</Link>
     </main>
     const active = isVolunteerActive(v)
+    const agreement = await prisma.volunteerAgreement.findUnique({where:{volunteerId:v.id},select:{mode:true}})
     const [logs, certificate, contacts] = await Promise.all([
         prisma.volunteerWorkLog.findMany({ where: { volunteerId: v.id }, orderBy: {day: "desc"} }),
         prisma.volunteerCertificate.findUnique({ where: { volunteerId: v.id } }),
         active ? prisma.volunteerOutreach.findMany({ where: { volunteerId: v.id }, orderBy: {createdAt: "desc"}, include: {
-            letters: { select: { id: true, status: true, reviewNote: true, childAlias: true, createdAt: true } }
+            review:true, letters: { select: { id: true, status: true, reviewNote: true, childAlias: true, createdAt: true } }
         } }) : Promise.resolve([]),
     ])
     return <main className="max-w-5xl mx-auto p-6 py-10 space-y-6">
+        {agreement?.mode==="TEST" && <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900"><b>Mod TEST</b> · Folosește numai date fictive și scrisori demonstrative. Nicio instituție sau scrisoare de test nu poate fi publicată, iar certificatele oficiale sunt dezactivate.</div>}
         <header className="space-y-2"><h1 className="text-3xl font-bold">Bună, {v.name}!</h1>
             <p className="text-slate-600">Voluntariat · {statusLabels[v.status] || v.status} · {v.startDate} – {v.endDate}</p>
-            <a className="underline text-sm" href={`/api/voluntariat/document/${v.id}?kind=contract`}>Descarcă modelul contractului și anexelor</a>
+            <a className="underline text-sm" href={`/api/voluntariat/document/${v.id}?kind=contract`}>{agreement?.mode==="TEST"?"Descarcă documentul demonstrativ":"Descarcă contractul și anexele"}</a>
         </header>
         <div className="grid gap-3 sm:grid-cols-3">
             <div className={panel}><div className="text-sm text-slate-500">Contacte</div><div className="text-2xl font-bold">{contacts.length}</div></div>
@@ -67,14 +70,15 @@ export default async function VolunteerPage() {
             <section className="space-y-3"><h2 className="text-xl font-semibold">Instituțiile tale</h2>
                 {contacts.length === 0 && <p className="text-slate-500">Nu ai înregistrat încă instituții.</p>}
                 {contacts.map(c => <details className={panel} key={c.id}>
-                    <summary className="cursor-pointer font-semibold">{c.name} · {contactLabels[c.contactStatus]} · {c.letters.length} scrisori</summary>
+                    <summary className="cursor-pointer font-semibold">{c.name} · {contactLabels[c.contactStatus]} · {statusLabels[c.review?.status || "PENDING"]} · {c.letters.length} scrisori</summary>
                     <p className="text-sm">{c.city}, {c.county} · CUI {c.cui} · {c.contactName} · {c.contactEmail}</p>
                     <VolunteerForm action={updateOutreach.bind(null,c.id)}>
                         <label className="block text-sm font-medium">Stadiu <select className={field} name="status" defaultValue={c.contactStatus}>{Object.entries(contactLabels).map(([k,label])=><option key={k} value={k}>{label}</option>)}</select></label>
                         <Area name="notes" label="Observații" required={false} value={c.notes}/>
                         <button className={button}>Actualizează</button>
                     </VolunteerForm>
-                    {c.contactStatus === "CONFIRMED" && <div className="border-t pt-4 space-y-3">
+                    {c.review?.note && <p className="text-sm text-slate-600">{c.review.note}</p>}
+                    {c.contactStatus === "CONFIRMED" && c.review?.status !== "REJECTED" && <div className="border-t pt-4 space-y-3">
                         <h3 className="font-semibold">Trimite o scrisoare pentru verificare</h3>
                         <VolunteerForm action={submitVolunteerLetter.bind(null,c.id)}>
                             <div className="grid gap-3 sm:grid-cols-2"><Field name="childAlias" label="Prenume sau pseudonim (fără nume de familie)" maxLength={40}/><Field name="childAge" label="Vârstă" type="number"/></div>
