@@ -28,9 +28,9 @@ export function CookieBanner() {
     if (!visible) return null
 
     return (
-        <div className="fixed bottom-0 left-0 right-0 bg-[var(--pastel-lavender)] border-t border-slate-200 p-4 md:p-6 shadow-2xl z-50 animate-in slide-in-from-bottom duration-500">
-            <div className="container mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-                <div className="text-sm text-slate-700 md:max-w-2xl">
+        <div className="fixed inset-x-0 bottom-0 z-50 max-h-[70dvh] w-full overflow-y-auto border-t border-slate-200 bg-[var(--pastel-lavender)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl animate-in slide-in-from-bottom duration-500 md:p-6">
+            <div className="container mx-auto flex min-w-0 flex-col items-stretch justify-between gap-3 md:flex-row md:items-center md:gap-6">
+                <div className="min-w-0 text-sm text-slate-700 md:max-w-2xl">
                     <p className="font-bold text-slate-900 mb-1">Politica de Cookie-uri</p>
                     <p>
                         Folosim cookie-uri pentru a analiza traficul și a îmbunătăți experiența utilizatorilor.
@@ -38,11 +38,11 @@ export function CookieBanner() {
                         Mai multe detalii în <LegalLink doc="cookies" className="underline hover:text-slate-900 font-medium">Politica de Cookies</LegalLink>.
                     </p>
                 </div>
-                <div className="flex gap-3 w-full md:w-auto shrink-0">
-                    <Button variant="outline" size="sm" onClick={acceptMinimal} className="flex-1 md:flex-none border-slate-400 text-slate-700 hover:bg-slate-100 min-h-[44px]">
+                <div className="grid w-full min-w-0 grid-cols-2 gap-2 md:flex md:w-auto md:shrink-0 md:gap-3">
+                    <Button variant="outline" size="sm" onClick={acceptMinimal} className="min-h-11 min-w-0 whitespace-normal border-slate-400 px-2 text-slate-700 hover:bg-slate-100 md:px-3">
                         Doar Necesare
                     </Button>
-                    <Button size="sm" onClick={acceptAll} className="flex-1 md:flex-none bg-emerald-600 text-white hover:bg-emerald-700 border-none min-h-[44px]">
+                    <Button size="sm" onClick={acceptAll} className="min-h-11 min-w-0 whitespace-normal border-none bg-emerald-700 px-2 text-white hover:bg-emerald-800 md:px-3">
                         Acceptă Tot
                     </Button>
                 </div>

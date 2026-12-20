@@ -44,11 +44,11 @@ export default async function TransparentaPage() {
                 </div>
 
                 <Tabs defaultValue="overview" className="space-y-6">
-                    <TabsList className="bg-white p-1 border">
-                        <TabsTrigger value="overview">Prezentare Generală</TabsTrigger>
-                        <TabsTrigger value="campaigns">Campanii</TabsTrigger>
-                        <TabsTrigger value="sponsors">Sponsori</TabsTrigger>
-                        <TabsTrigger value="updates">Activitate Recentă</TabsTrigger>
+                    <TabsList aria-label="Secțiuni de transparență" className="grid h-auto w-full grid-cols-2 gap-1 border bg-white p-1 sm:flex sm:w-fit">
+                        <TabsTrigger value="overview" className="min-h-11 min-w-0 whitespace-normal px-2 text-center">Prezentare generală</TabsTrigger>
+                        <TabsTrigger value="campaigns" className="min-h-11 min-w-0 whitespace-normal px-2 text-center">Campanii</TabsTrigger>
+                        <TabsTrigger value="sponsors" className="min-h-11 min-w-0 whitespace-normal px-2 text-center">Sponsori</TabsTrigger>
+                        <TabsTrigger value="updates" className="min-h-11 min-w-0 whitespace-normal px-2 text-center">Activitate recentă</TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="overview">
