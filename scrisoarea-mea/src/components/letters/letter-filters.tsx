@@ -14,10 +14,9 @@ export function LetterFilters() {
 
     const [q, setQ] = useState(searchParams.get("q") || "")
     const [category, setCategory] = useState(searchParams.get("category") || "all")
-    const [status, setStatus] = useState(searchParams.get("status") || "all") // Default all public
+    const [status, setStatus] = useState(searchParams.get("status") || "ACTIV")
 
-    // Chips state for quick selection
-    const activeFiltersCount = [q, category !== 'all', status !== 'all'].filter(Boolean).length
+    const activeFiltersCount = [q, category !== "all", status !== "ACTIV"].filter(Boolean).length
 
     function applyFilters(newParams?: any) {
         const params = new URLSearchParams(searchParams.toString())
@@ -56,7 +55,7 @@ export function LetterFilters() {
     useEffect(() => {
         setQ(searchParams.get("q") || "")
         setCategory(searchParams.get("category") || "all")
-        setStatus(searchParams.get("status") || "all")
+        setStatus(searchParams.get("status") || "ACTIV")
     }, [searchParams])
 
 
@@ -70,17 +69,24 @@ export function LetterFilters() {
     function reset() {
         setQ("")
         setCategory("all")
-        setStatus("all")
+        setStatus("ACTIV")
         router.push("/scrisori")
+    }
+
+    function statusChipClass(value: string) {
+        const selected = status === value
+        return selected
+            ? "cursor-pointer border-teal-700 bg-teal-700 text-white shadow-sm ring-2 ring-teal-700/30 hover:bg-teal-800"
+            : "cursor-pointer border-slate-300 bg-white text-slate-700 hover:border-teal-600 hover:bg-slate-50"
     }
 
     return (
         <div className="bg-[var(--pastel-cream)] rounded-xl shadow-sm border border-slate-100 mb-8 overflow-hidden">
             <div className="p-4 border-b bg-[var(--pastel-sage)]/30 flex flex-wrap gap-2 items-center">
                 <span className="text-xs font-bold uppercase text-slate-500 mr-2">Filtre Rapide:</span>
-                <Badge variant="outline" className="cursor-pointer hover:bg-slate-100" onClick={() => handleQuickChip('status', 'NOU')}>Noi</Badge>
-                <Badge variant="outline" className="cursor-pointer hover:bg-slate-100" onClick={() => handleQuickChip('status', 'ACTIV')}>Active</Badge>
-                <Badge variant="outline" className="cursor-pointer hover:bg-slate-100" onClick={() => handleQuickChip('status', 'FINANTAT')}>Aproape Complet</Badge>
+                <Badge variant="outline" aria-pressed={status === "NOU"} className={statusChipClass("NOU")} onClick={() => handleQuickChip("status", "NOU")}>Noi</Badge>
+                <Badge variant="outline" aria-pressed={status === "ACTIV"} className={statusChipClass("ACTIV")} onClick={() => handleQuickChip("status", "ACTIV")}>Active</Badge>
+                <Badge variant="outline" aria-pressed={status === "FINANTAT"} className={statusChipClass("FINANTAT")} onClick={() => handleQuickChip("status", "FINANTAT")}>Complete</Badge>
 
                 {activeFiltersCount > 0 && (
                     <Button variant="ghost" size="sm" onClick={reset} className="ml-auto text-xs min-h-[44px] px-3 text-red-500 hover:text-red-600 hover:bg-red-50">
@@ -115,10 +121,12 @@ export function LetterFilters() {
                 </Select>
 
                 <Select value={status} onValueChange={(v) => { setStatus(v); applyFilters({ status: v }) }}>
-                    <SelectTrigger><SelectValue placeholder="Status" /></SelectTrigger>
+                    <SelectTrigger className={status !== "all" ? "border-teal-700 ring-2 ring-teal-700/25" : undefined}>
+                        <SelectValue placeholder="Status" />
+                    </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="all">Status: Oricare</SelectItem>
-                        <SelectItem value="NOU">Nou (Nefinanțat)</SelectItem>
+                        <SelectItem value="NOU">Nou</SelectItem>
                         <SelectItem value="ACTIV">Activ (Parțial)</SelectItem>
                         <SelectItem value="FINANTAT">Finanțat (În așteptare livrare)</SelectItem>
                         <SelectItem value="INCHIS">Închis (Livrat)</SelectItem>

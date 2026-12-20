@@ -35,6 +35,7 @@ import {
 import PartnerActionsPanel from "@/components/partner-actions-panel"
 import { LetterPhotoZoom } from "@/components/letters/letter-photo-zoom"
 import { Button } from "@/components/ui/button"
+import { isNewLetter } from "@/lib/new-letter"
 
 export const revalidate = 3600
 
@@ -243,6 +244,9 @@ export default async function ScrisoarePage({ params }: { params: Promise<{ id: 
                 <div className="mb-10 pb-8 border-b border-slate-200">
                     <div className="flex flex-wrap gap-2 mb-4">
                         <Badge variant="secondary" className="bg-slate-100 text-slate-700 hover:bg-slate-200">{letter.category}</Badge>
+                        {isNewLetter(letter) && (
+                            <Badge className="border-none bg-teal-700 text-white hover:bg-teal-700">Nou</Badge>
+                        )}
                         {externallyFulfilled && (
                             <Badge className="bg-amber-100 text-amber-900 border-none">
                                 Dorință îndeplinită extern

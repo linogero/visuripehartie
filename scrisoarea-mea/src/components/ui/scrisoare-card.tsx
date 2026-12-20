@@ -5,6 +5,7 @@ import { LetterCardFrame } from "@/components/ui/letter-card-frame"
 import { formatCurrency } from "@/lib/utils"
 import { PlayCircle } from "lucide-react"
 import { institutionPublicDisplayName } from "@/lib/individual-cases-partner"
+import { isNewLetter } from "@/lib/new-letter"
 
 // Minimal simplified card for reuse
 interface ScrisoareCardProps {
@@ -37,6 +38,7 @@ export function ScrisoareCard({ letter }: ScrisoareCardProps) {
         return new Date(claim.expiresAt).getTime() > Date.now()
     })
     const reservedUntil = !inDelivery && pendingClaim?.expiresAt ? new Date(pendingClaim.expiresAt).toISOString() : null
+    const showNewTag = isNewLetter(letter)
 
     return (
         <LetterCardFrame className="bg-[var(--pastel-cream)] rounded-xl shadow-sm border border-[var(--pastel-lavender)]/30 overflow-hidden hover:shadow-md transition-all h-full flex flex-col relative group">
@@ -64,9 +66,12 @@ export function ScrisoareCard({ letter }: ScrisoareCardProps) {
                     </div>
                 )}
 
-                {(inDelivery || reservedUntil) && (
-                    <div className="absolute top-2 left-2 z-20">
-                        {inDelivery ? <InDeliveryTag /> : <ReservedHoursTag expiresAt={reservedUntil!} />}
+                {(showNewTag || inDelivery || reservedUntil) && (
+                    <div className="absolute top-2 left-2 z-20 flex flex-col items-start gap-1">
+                        {showNewTag && (
+                            <Badge className="border-none bg-teal-700 text-white hover:bg-teal-700">Nou</Badge>
+                        )}
+                        {inDelivery ? <InDeliveryTag /> : reservedUntil ? <ReservedHoursTag expiresAt={reservedUntil} /> : null}
                     </div>
                 )}
                 {letter.campaign && (
