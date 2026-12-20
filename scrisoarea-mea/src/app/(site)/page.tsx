@@ -13,6 +13,7 @@ import { FAQ_ITEMS } from "@/lib/constants"
 import { generateFaqSchema, generateHowToSchema } from "@/lib/seo/jsonld"
 import { pageMetadata } from "@/lib/seo/metadata"
 import { pendingReservationInclude } from "@/lib/letters"
+import { getLiveRaised } from "@/lib/live-donations"
 
 export const metadata = pageMetadata({
     title: "Donează pentru copii din România — scrisori verificate",
@@ -28,11 +29,11 @@ async function getStats() {
         where: { moderationStatus: LetterModeration.APPROVED, status: 'ACTIV' }
     })
     const fulfilledLetters = await getVerifiedImpactCount()
-    const donations = await prisma.donation.aggregate({ _sum: { amount: true }, where: { status: 'SUCCEEDED' } })
+    const raised = await getLiveRaised()
     return {
         active: activeLetters,
         fulfilled: fulfilledLetters,
-        raised: Number(donations._sum.amount || 0)
+        raised: raised.total,
     }
 }
 

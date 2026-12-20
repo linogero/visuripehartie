@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { User, Menu, X, LogOut, LayoutDashboard } from "lucide-react"
 import { logout, logoutAdmin } from "@/app/actions/auth-actions"
 import { authClient } from "@/lib/auth-client"
+import { useAuthOverlay } from "@/components/auth/auth-overlay-provider"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +35,7 @@ function isCurrentPage(pathname: string, href: string) {
 }
 
 function MobileMenu({ pathname, role }: { pathname: string; role: Role | null }) {
+  const { open: openOverlay } = useAuthOverlay()
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -85,9 +87,13 @@ function MobileMenu({ pathname, role }: { pathname: string; role: Role | null })
           {!role && (
             <div className="mt-4 shrink-0 border-t border-slate-100 pt-4">
               <Dialog.Close asChild>
-                <Link href="/partner/login" className="flex min-h-11 items-center rounded-xl px-3 py-2.5 font-medium text-slate-700 hover:bg-slate-100">
+                <button
+                  type="button"
+                  className="flex min-h-11 w-full items-center rounded-xl px-3 py-2.5 text-left font-medium text-slate-700 hover:bg-slate-100"
+                  onClick={() => openOverlay("partner")}
+                >
                   Portal instituții
-                </Link>
+                </button>
               </Dialog.Close>
             </div>
           )}
@@ -99,6 +105,7 @@ function MobileMenu({ pathname, role }: { pathname: string; role: Role | null })
 
 export function HeaderNavClient({ role }: { role: Role | null }) {
   const pathname = usePathname()
+  const { open: openOverlay } = useAuthOverlay()
   const accountLink = role === "ADMIN"
     ? { href: "/admin", label: "Panou administrare" }
     : role === "PARTNER"
@@ -164,11 +171,11 @@ export function HeaderNavClient({ role }: { role: Role | null }) {
           </DropdownMenu>
         ) : (
           <>
-            <Button asChild variant="ghost" className="hidden min-h-11 px-2.5 text-slate-600 hover:text-teal-700 lg:inline-flex">
-              <Link href="/partner/login">Portal instituții</Link>
+            <Button type="button" variant="ghost" className="hidden min-h-11 px-2.5 text-slate-600 hover:text-teal-700 lg:inline-flex" onClick={() => openOverlay("partner")}>
+              Portal instituții
             </Button>
-            <Button asChild className="min-h-11 shrink-0 rounded-full bg-[var(--brand)] px-4 font-semibold text-[var(--brand-foreground)] hover:bg-teal-700">
-              <Link href="/login">Cont</Link>
+            <Button type="button" className="min-h-11 shrink-0 rounded-full bg-[var(--brand)] px-4 font-semibold text-[var(--brand-foreground)] hover:bg-teal-700" onClick={() => openOverlay("donor")}>
+              Cont
             </Button>
           </>
         )}

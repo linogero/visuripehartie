@@ -259,6 +259,7 @@ model Donation {
   
   isAnonymous          Boolean        @default(false)
   status               String         @default("PENDING") // Changed default to PENDING for flow accuracy
+  paidAt               DateTime?
   
   matchedAmount        Decimal        @default(0)
   totalCreditedAmount  Decimal        @default(0) 

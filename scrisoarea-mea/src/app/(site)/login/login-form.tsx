@@ -3,16 +3,23 @@
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useRef, useState, useTransition } from "react"
+import { X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { authClient } from "@/lib/auth-client"
 
-export default function DonorLoginForm() {
+export function DonorLoginCard({
+    onClose,
+    onOpenPartner,
+    returnTo = null,
+}: {
+    onClose?: () => void
+    onOpenPartner?: () => void
+    returnTo?: string | null
+}) {
     const router = useRouter()
-    const searchParams = useSearchParams()
-    const returnTo = searchParams.get("returnTo")
     const [pending, startTransition] = useTransition()
     const [resendPending, setResendPending] = useState(false)
     const [error, setError] = useState<string | null>(null)
@@ -88,18 +95,27 @@ export default function DonorLoginForm() {
     }
 
     return (
-        <main className="min-h-screen flex items-center justify-center bg-[var(--pastel-sage)]/30 px-4 py-16">
-            <div className="bg-white p-8 rounded-2xl shadow-sm border max-w-md w-full space-y-6">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900">Intră în cont</h1>
+            <div className="relative bg-white p-8 rounded-2xl shadow-sm border max-w-md w-full space-y-6">
+                {onClose ? (
+                    <button
+                        type="button"
+                        aria-label="Închide"
+                        className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+                        onClick={onClose}
+                    >
+                        <X className="h-5 w-5" />
+                    </button>
+                ) : null}
+                <div className={onClose ? "pr-10" : undefined}>
+                    <h1 id="donor-login-title" className="text-2xl font-bold text-slate-900">Intră în cont</h1>
                     <p className="text-slate-500 text-sm mt-1">Cont donator / sponsor</p>
                 </div>
 
                 <form onSubmit={onSubmit} className="space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="email">Email</Label>
+                        <Label htmlFor="donor-email">Email</Label>
                         <Input
-                            id="email"
+                            id="donor-email"
                             name="email"
                             type="email"
                             autoComplete="email"
@@ -108,9 +124,9 @@ export default function DonorLoginForm() {
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="password">Parolă</Label>
+                        <Label htmlFor="donor-password">Parolă</Label>
                         <Input
-                            id="password"
+                            id="donor-password"
                             name="password"
                             type="password"
                             autoComplete="current-password"
@@ -156,12 +172,26 @@ export default function DonorLoginForm() {
                     </p>
                     <p className="pt-2 border-t">
                         Ești instituție?{" "}
-                        <Link href="/partner/login" className="text-slate-800 hover:underline">
-                            Portal Instituții
-                        </Link>
+                        {onOpenPartner ? (
+                            <button type="button" className="text-slate-800 hover:underline" onClick={onOpenPartner}>
+                                Portal Instituții
+                            </button>
+                        ) : (
+                            <Link href="/partner/login" className="text-slate-800 hover:underline">
+                                Portal Instituții
+                            </Link>
+                        )}
                     </p>
                 </div>
             </div>
+    )
+}
+
+export default function DonorLoginForm() {
+    const searchParams = useSearchParams()
+    return (
+        <main className="min-h-screen flex items-center justify-center bg-[var(--pastel-sage)]/30 px-4 py-16">
+            <DonorLoginCard returnTo={searchParams.get("returnTo")} />
         </main>
     )
 }

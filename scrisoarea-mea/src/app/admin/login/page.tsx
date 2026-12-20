@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation"
 import { Suspense, useState, useTransition } from "react"
+import { X } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -16,18 +17,21 @@ function AccessDeniedMessage() {
     )
 }
 
-function AdminLoginForm() {
+export function AdminLoginCard({
+    onClose,
+    initialAccessDenied = false,
+}: {
+    onClose?: () => void
+    initialAccessDenied?: boolean
+}) {
     const router = useRouter()
-    const searchParams = useSearchParams()
     const [pending, startTransition] = useTransition()
     const [error, setError] = useState<string | null>(
-        searchParams.get("error") === "AccessDenied"
+        initialAccessDenied
             ? "Acces interzis. Acest cont nu are drepturi de administrator."
             : null
     )
-    const [accessDenied, setAccessDenied] = useState(
-        searchParams.get("error") === "AccessDenied"
-    )
+    const [accessDenied, setAccessDenied] = useState(initialAccessDenied)
 
     async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault()
@@ -74,10 +78,19 @@ function AdminLoginForm() {
     }
 
     return (
-        <main className="min-h-screen flex items-center justify-center bg-slate-100 px-4 py-16">
-            <div className="bg-white p-8 rounded-2xl shadow-sm border max-w-md w-full space-y-6">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900">Autentificare Admin</h1>
+            <div className="relative bg-white p-8 rounded-2xl shadow-sm border max-w-md w-full space-y-6">
+                {onClose ? (
+                    <button
+                        type="button"
+                        aria-label="Închide"
+                        className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+                        onClick={onClose}
+                    >
+                        <X className="h-5 w-5" />
+                    </button>
+                ) : null}
+                <div className={onClose ? "pr-10" : undefined}>
+                    <h1 id="admin-login-title" className="text-2xl font-bold text-slate-900">Autentificare Admin</h1>
                     <p className="text-slate-500 text-sm mt-1">
                         Acces restricționat pentru administratori.
                     </p>
@@ -85,9 +98,9 @@ function AdminLoginForm() {
 
                 <form onSubmit={onSubmit} className="space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="email">Email</Label>
+                        <Label htmlFor="admin-email">Email</Label>
                         <Input
-                            id="email"
+                            id="admin-email"
                             name="email"
                             type="email"
                             autoComplete="email"
@@ -96,9 +109,9 @@ function AdminLoginForm() {
                         />
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="password">Parolă</Label>
+                        <Label htmlFor="admin-password">Parolă</Label>
                         <Input
-                            id="password"
+                            id="admin-password"
                             name="password"
                             type="password"
                             autoComplete="current-password"
@@ -122,6 +135,14 @@ function AdminLoginForm() {
                     </Button>
                 </form>
             </div>
+    )
+}
+
+function AdminLoginForm() {
+    const searchParams = useSearchParams()
+    return (
+        <main className="min-h-screen flex items-center justify-center bg-slate-100 px-4 py-16">
+            <AdminLoginCard initialAccessDenied={searchParams.get("error") === "AccessDenied"} />
         </main>
     )
 }
