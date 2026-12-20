@@ -13,17 +13,20 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 
-export default async function AdminRedirectionsPage() {
+export default async function AdminRedirectionsPage({ searchParams }: { searchParams: Promise<{ archived?: string; view?: string }> }) {
     const session = await getSession()
     if (session?.role !== "ADMIN") redirect("/login")
 
+    const params = await searchParams
+    const archived = params.view === "archived"
     const [individuals, companies] = await Promise.all([
         prisma.taxRedirectionRequest.findMany({
-            where: { type: "INDIVIDUAL_230" },
+            where: { type: "INDIVIDUAL_230", status: archived ? "CANCELLED" : { not: "CANCELLED" } },
+            select: { id: true, createdAt: true, firstName: true, lastName: true, email: true, status: true, year: true },
             orderBy: { createdAt: "desc" },
             take: 100,
         }),
-        prisma.companySponsorshipRequest.findMany({
+        archived ? Promise.resolve([]) : prisma.companySponsorshipRequest.findMany({
             orderBy: { createdAt: "desc" },
             take: 100,
         }),
@@ -37,7 +40,7 @@ export default async function AdminRedirectionsPage() {
             label: `${r.lastName || ""} ${r.firstName || ""}`.trim() || r.email,
             email: r.email,
             status: r.status,
-            detail: "—",
+            detail: `An fiscal ${r.year} · #${r.id.slice(0, 8)}`,
             href: `/admin/redirectionari/${r.id}`,
             badge: "230 (Indiv.)",
         })),
@@ -58,7 +61,9 @@ export default async function AdminRedirectionsPage() {
         <div className="space-y-6">
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-bold">Redirecționări & Sponsorizări</h1>
+                <Button asChild size="sm" variant="outline"><Link href={archived ? "/admin/redirectionari" : "/admin/redirectionari?view=archived"}>{archived ? "Înapoi la cereri" : "Vezi 230 arhivate"}</Link></Button>
             </div>
+            {params.archived === "1" && <p role="status">Formularul a fost arhivat și exclus din exporturile noi.</p>}
 
             <div className="rounded-md border bg-white">
                 <Table>
@@ -86,7 +91,7 @@ export default async function AdminRedirectionsPage() {
                                     <div className="text-xs text-slate-500">{req.email}</div>
                                 </TableCell>
                                 <TableCell>
-                                    <Badge variant="outline">{req.status}</Badge>
+                                    <Badge variant="outline">{req.status === "SUBMITTED" && req.kind === "230" ? "Primit pe site" : req.status === "CANCELLED" && req.kind === "230" ? "Arhivat" : req.status}</Badge>
                                 </TableCell>
                                 <TableCell>{req.detail}</TableCell>
                                 <TableCell className="text-right">

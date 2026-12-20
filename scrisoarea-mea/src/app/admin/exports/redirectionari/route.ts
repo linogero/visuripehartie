@@ -9,31 +9,31 @@ export async function GET() {
     }
 
     const requests = await prisma.taxRedirectionRequest.findMany({
+        where: { status: { not: 'CANCELLED' } },
         orderBy: { createdAt: 'desc' }
     })
 
     const csvHeader = "ID,Data,Tip,Status,Nume/Firma,Email,Telefon,CNP/CUI,Suma,Oras,Judet\n"
+    const csvText = (value: string | null | undefined) => {
+        const text = value ?? ""
+        const safe = /^\s*[=+@-]/.test(text) ? "'" + text : text
+        return `"${safe.replace(/"/g, '""')}"`
+    }
     const csvRows = requests.map(req => {
-        const name = req.type === 'COMPANY_177' ? req.companyName : `${req.lastName} ${req.firstName}`
+        const name = req.type === 'COMPANY_177' ? req.companyName : `${req.lastName ?? ""} ${req.firstName ?? ""}`
         const identifier = req.type === 'COMPANY_177' ? req.cui : req.cnp
-        const city = req.city || ''
-        const county = req.county || ''
-        // Escape commas
-        const safeName = `"${name?.replace(/"/g, '""') || ''}"`
-        const safeCity = `"${city.replace(/"/g, '""')}"`
-
         return [
-            req.id,
-            req.createdAt.toISOString(),
-            req.type,
-            req.status,
-            safeName,
-            req.email,
-            req.phone || '',
-            identifier || '',
+            csvText(req.id),
+            csvText(req.createdAt.toISOString()),
+            csvText(req.type),
+            csvText(req.status),
+            csvText(name),
+            csvText(req.email),
+            csvText(req.phone),
+            csvText(identifier),
             req.amountRON || 0,
-            safeCity,
-            county
+            csvText(req.city),
+            csvText(req.county),
         ].join(',')
     }).join('\n')
 
@@ -42,6 +42,7 @@ export async function GET() {
     return new NextResponse(csv, {
         headers: {
             'Content-Type': 'text/csv',
+            'Cache-Control': 'private, no-store',
             'Content-Disposition': `attachment; filename="redirectionari_${new Date().toISOString().slice(0, 10)}.csv"`
         }
     })

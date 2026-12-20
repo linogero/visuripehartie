@@ -4,8 +4,10 @@ import { notFound, redirect } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import Link from "next/link"
+import { canRemoveForm230 } from "@/lib/form230-admin"
+import { removeUnfiledForm230 } from "@/app/actions/tax-admin-actions"
 
-export default async function AdminRedirectionDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AdminRedirectionDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
     const session = await getSession()
     if (session?.role !== 'ADMIN') redirect('/login')
 
@@ -15,6 +17,8 @@ export default async function AdminRedirectionDetailPage({ params }: { params: P
     })
 
     if (!req) notFound()
+    const { error } = await searchParams
+    const archiveAction = removeUnfiledForm230.bind(null, req.id)
 
     return (
         <div className="space-y-6 max-w-4xl">
@@ -27,7 +31,7 @@ export default async function AdminRedirectionDetailPage({ params }: { params: P
                 </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-6">
+            <div className="grid gap-6 md:grid-cols-2">
                 <Card className="p-6 space-y-4">
                     <h3 className="font-bold border-b pb-2">Identitate</h3>
                     <div className="space-y-2 text-sm">
@@ -77,7 +81,7 @@ export default async function AdminRedirectionDetailPage({ params }: { params: P
                     <div className="space-y-4">
                         <div className="flex justify-between items-center">
                             <span className="text-slate-500 text-sm">Status Curent:</span>
-                            <span className="font-bold">{req.status}</span>
+                            <span className="font-bold">{req.status === "SUBMITTED" && req.type === "INDIVIDUAL_230" ? "Primit pe site" : req.status === "CANCELLED" ? "Arhivat" : req.status}</span>
                         </div>
 
                         <div className="flex flex-col gap-2">
@@ -102,6 +106,17 @@ export default async function AdminRedirectionDetailPage({ params }: { params: P
                     </div>
                 </Card>
             </div>
+            {error === "archive" && <p role="alert" className="text-sm text-red-700">Cererea nu a fost arhivată. Verifică statusul și confirmarea.</p>}
+            {req.type === "INDIVIDUAL_230" && canRemoveForm230(req.status) && (
+                <Card className="space-y-3 border-red-200 p-6">
+                    <h2 className="font-bold">Scoate formularul din flux</h2>
+                    <p className="text-sm text-slate-600">Pentru o cerere greșită sau duplicată. Cererea se arhivează și nu va intra în exporturile viitoare. Această acțiune nu retrage o cerere din SPV.</p>
+                    <form action={archiveAction} className="space-y-3">
+                        <label className="flex items-start gap-2 text-sm"><input type="checkbox" name="notFiled" required /> Am verificat că acest formular nu a fost depus la ANAF, inclusiv într-un centralizator.</label>
+                        <Button type="submit" variant="destructive">Arhivează formularul 230</Button>
+                    </form>
+                </Card>
+            )}
         </div>
     )
 }

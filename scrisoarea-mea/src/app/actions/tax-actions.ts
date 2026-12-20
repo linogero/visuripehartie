@@ -2,81 +2,69 @@
 
 import { generateForm230, getForm230FiscalYear } from "@/lib/pdf/generators"
 import prisma from "@/lib/prisma"
-import { validateCNP } from "@/lib/validations/ro-tax"
+import { form230Schema } from "@/lib/validations/form230"
+import { FORM230_RECEIPT_COOKIE, FORM230_RECEIPT_PATH, FORM230_RECEIPT_SECONDS, makeForm230Receipt } from "@/lib/form230-receipt"
 import { redirect } from "next/navigation"
 import { checkRateLimit } from "@/lib/rate-limit"
-import { headers } from "next/headers"
+import { headers, cookies } from "next/headers"
 
 function str(formData: FormData, key: string) {
-    return String(formData.get(key) || "").trim()
+    const value = formData.get(key)
+    return typeof value === "string" ? value.trim() : ""
 }
 
 export async function submitForm230(formData: FormData) {
     if (formData.get("_hp")) {
-        throw new Error("Spam detected.")
+        return { error: "Cererea nu a putut fi trimisă." }
     }
 
     const headerList = await headers()
     const ip = headerList.get("x-forwarded-for") || "unknown"
     if (!checkRateLimit(ip)) {
-        throw new Error("Prea multe cereri. Încearcă mai târziu.")
+        return { error: "Prea multe cereri. Încearcă mai târziu." }
     }
 
-    const raw = {
+    const parsed = form230Schema.safeParse({
         firstName: str(formData, "firstName"),
         lastName: str(formData, "lastName"),
-        fatherInitial: str(formData, "fatherInitial").slice(0, 1).toUpperCase(),
+        fatherInitial: str(formData, "fatherInitial"),
         cnp: str(formData, "cnp"),
         email: str(formData, "email").toLowerCase(),
-        phone: str(formData, "phone") || undefined,
+        phone: str(formData, "phone"),
         street: str(formData, "street"),
         streetNumber: str(formData, "streetNumber"),
-        bloc: str(formData, "bloc") || undefined,
-        scara: str(formData, "scara") || undefined,
-        etaj: str(formData, "etaj") || undefined,
-        apartament: str(formData, "apartament") || undefined,
+        bloc: str(formData, "bloc"),
+        scara: str(formData, "scara"),
+        etaj: str(formData, "etaj"),
+        apartament: str(formData, "apartament"),
         county: str(formData, "county"),
         city: str(formData, "city"),
-        postalCode: str(formData, "postalCode") || undefined,
+        postalCode: str(formData, "postalCode"),
         signatureBase64: str(formData, "signature"),
         optionTwoYears: formData.get("optionTwoYears") === "on",
         shareDataWithBeneficiary: formData.get("shareDataWithBeneficiary") === "on",
         consentTerms: formData.get("consentTerms") === "on",
         consentPrivacy: formData.get("consentPrivacy") === "on",
-    }
-
-    if (!raw.lastName || !raw.firstName || !raw.fatherInitial) {
-        throw new Error("Completează numele, prenumele și inițiala tatălui.")
-    }
-    if (!raw.street || !raw.streetNumber || !raw.county || !raw.city) {
-        throw new Error("Completează adresa (stradă, număr, localitate, județ).")
-    }
-    if (!validateCNP(raw.cnp)) throw new Error("CNP Invalid")
-    if (!raw.signatureBase64) throw new Error("Semnatura lipseste")
-    if (!raw.consentTerms || !raw.consentPrivacy) throw new Error("Consimtamant necesar")
-
-    const fiscalYear = getForm230FiscalYear()
-
-    const pdfBytes = await generateForm230({
-        firstName: raw.firstName,
-        lastName: raw.lastName,
-        fatherInitial: raw.fatherInitial,
-        cnp: raw.cnp,
-        email: raw.email,
-        phone: raw.phone,
-        street: raw.street,
-        streetNumber: raw.streetNumber,
-        bloc: raw.bloc,
-        scara: raw.scara,
-        etaj: raw.etaj,
-        apartament: raw.apartament,
-        county: raw.county,
-        city: raw.city,
-        postalCode: raw.postalCode,
-        signatureBase64: raw.signatureBase64,
-        optionTwoYears: raw.optionTwoYears,
-        shareDataWithBeneficiary: raw.shareDataWithBeneficiary,
     })
+    if (!parsed.success) return { error: parsed.error.issues[0]?.message || "Verifică datele formularului." }
+    const raw = parsed.data
+    const secret = process.env.BETTER_AUTH_SECRET
+    if (!secret) return { error: "Formularul nu poate fi generat momentan. Încearcă mai târziu." }
+
+    let fiscalYear: number
+    let pdfBytes: Uint8Array
+    try {
+        fiscalYear = getForm230FiscalYear()
+        if (str(formData, "fiscalYear") !== String(fiscalYear)) {
+            return { error: "Anul fiscal s-a schimbat. Reîncarcă pagina și verifică anul înainte de semnare." }
+        }
+        pdfBytes = await generateForm230({ ...raw, fiscalYear })
+    } catch (error) {
+        if (error instanceof Error && error.name === "Form230SignatureError") {
+            return { error: "Semnătura nu a putut fi citită. Șterge-o și semnează din nou." }
+        }
+        return { error: "PDF-ul nu a putut fi completat integral. Verifică datele sau contactează echipa." }
+    }
 
     const pdfBase64 = Buffer.from(pdfBytes).toString("base64")
     const pdfDataUrl = `data:application/pdf;base64,${pdfBase64}`
@@ -119,7 +107,11 @@ export async function submitForm230(formData: FormData) {
         },
     })
 
-    redirect("/directioneaza-35/confirmare?id=" + record.id)
+    ;(await cookies()).set(FORM230_RECEIPT_COOKIE, makeForm230Receipt(record.id, secret), {
+        httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax",
+        path: FORM230_RECEIPT_PATH, maxAge: FORM230_RECEIPT_SECONDS,
+    })
+    redirect(FORM230_RECEIPT_PATH)
 }
 
 /** @deprecated Use submitDirectSponsorship / submitForm177Prep from sponsorship-actions */
