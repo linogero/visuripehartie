@@ -42,7 +42,7 @@ export async function getLetters(filter: LetterFilter) {
         ...publicWishlistWhere,
     }
     if (category) where.category = category
-    if (county) where.institution = { county: { equals: county } }
+    if (county) where.institution = { disabledAt: null, county: { equals: county } }
     if (ageRange) {
         const [min, max] = ageRange.split('-').map(Number)
         if (!isNaN(min)) {

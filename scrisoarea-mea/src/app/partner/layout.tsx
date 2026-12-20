@@ -29,9 +29,9 @@ export default async function PartnerLayout({
     if (session.institutionId) {
         const institution = await prisma.institution.findUnique({
             where: { id: session.institutionId },
-            select: { verified: true },
+            select: { verified: true, disabledAt: true },
         })
-        if (!institution?.verified) redirect("/partner/pending-approval")
+        if (!institution?.verified || institution.disabledAt) redirect("/partner/pending-approval")
     } else {
         redirect("/partner/pending-approval")
     }

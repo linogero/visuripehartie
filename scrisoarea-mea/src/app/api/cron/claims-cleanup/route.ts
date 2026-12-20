@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import prisma from "@/lib/prisma"
+import { cleanDeletedPartnerMedia } from "@/lib/partner-media-cleanup"
 import { log } from "@/lib/logger"
 
 export async function GET(request: Request) {
@@ -20,5 +21,6 @@ export async function GET(request: Request) {
         log(`Cron: Cleaned ${result.count} expired fulfillment claims.`, 'INFO')
     }
 
-    return NextResponse.json({ processed: result.count })
+    const mediaProcessed = secret && process.env.VERCEL_ENV === "production" ? await cleanDeletedPartnerMedia().catch(() => 0) : 0
+    return NextResponse.json({ processed: result.count, mediaProcessed })
 }

@@ -186,9 +186,9 @@ export async function requireVerifiedPartner(): Promise<SessionUser> {
 
     const institution = await prisma.institution.findUnique({
         where: { id: user.institutionId },
-        select: { verified: true },
+        select: { verified: true, disabledAt: true },
     })
-    if (!institution?.verified) redirect("/partner/pending-approval")
+    if (!institution?.verified || institution.disabledAt) redirect("/partner/pending-approval")
     return user
 }
 

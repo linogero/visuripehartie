@@ -19,7 +19,7 @@ export async function GET() {
 
     const raisedTotals = await getLiveRaised()
     const activeLetters = await prisma.scrisoare.count({
-        where: { status: 'ACTIV', moderationStatus: 'approved' },
+        where: { status: 'ACTIV', moderationStatus: 'approved', institution: { disabledAt: null } },
     })
     const fulfilledLetters = await getVerifiedImpactCount()
 

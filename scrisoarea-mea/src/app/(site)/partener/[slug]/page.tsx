@@ -17,8 +17,8 @@ export const dynamic = "force-dynamic"
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
     const { slug } = await params
-    const partner = await prisma.institution.findUnique({ where: { slug } })
-    if (!partner) return { title: 'Partener Inexistent' }
+    const partner = await prisma.institution.findUnique({ where: { slug, disabledAt: null, verified: true } })
+    if (!partner) return { title: 'Partener inexistent', robots: { index: false, follow: false } }
 
     const name = institutionPublicDisplayName(partner)
     const { pageMetadata } = await import("@/lib/seo/metadata")
@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function PartnerPage({ params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params
     const partner = await prisma.institution.findUnique({
-        where: { slug },
+        where: { slug, disabledAt: null, verified: true },
         include: {
             scrisori: {
                 where: {

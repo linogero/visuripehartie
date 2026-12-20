@@ -43,6 +43,7 @@ export async function generateStaticParams() {
     try {
         const letters = await prisma.scrisoare.findMany({
             where: {
+                institution: { disabledAt: null },
                 moderationStatus: {
                     in: [
                         LetterModeration.APPROVED,
@@ -66,6 +67,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     const letter = await prisma.scrisoare.findFirst({
         where: {
             OR: [{ slug: id }, { id }],
+            institution: { disabledAt: null },
             moderationStatus: {
                 in: [LetterModeration.APPROVED, LetterModeration.FULFILLED, "APPROVED"],
             },
@@ -140,7 +142,7 @@ export default async function ScrisoarePage({ params }: { params: Promise<{ id: 
         })
     }
 
-    if (!letter) notFound()
+    if (!letter || (letter.institution.disabledAt && session?.role !== "ADMIN")) notFound()
 
     if (letter.slug && id !== letter.slug) {
         permanentRedirect(`/scrisori/${letter.slug}`)
@@ -217,6 +219,7 @@ export default async function ScrisoarePage({ params }: { params: Promise<{ id: 
         (totalOccupied >= target || letter.status === "FINANTAT" || letter.status === "INCHIS")
     const isDonationDisabled =
         externallyFulfilled ||
+        Boolean(letter.institution.disabledAt) ||
         !isApprovedPublic(letter.moderationStatus) ||
         isFullyFunded ||
         ["IN_ACHIZITIE", "LIVRAT", "FINALIZAT", "ANULAT", "RESPINS", "INCHIS", "EXTERN_FULFILLED"].includes(

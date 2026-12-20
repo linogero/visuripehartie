@@ -307,7 +307,7 @@ export async function linkOutreachPartner(id: string, form: FormData) {
     await requireVolunteerAdmin()
     affirmation(form, "confirmed")
     const institution = await prisma.institution.findUniqueOrThrow({where:{id}})
-    if (!institution.verified || !institution.contactEmail) throw new Error("Instituția nu este verificată.")
+    if (!institution.verified || institution.disabledAt || !institution.contactEmail) throw new Error("Instituția nu este verificată.")
     const email = institution.contactEmail.toLowerCase()
     const user = await prisma.user.findUnique({where:{email}})
     if (!user?.emailVerified || user.role !== "DONOR" || user.institutionId) throw new Error("Este necesar un cont standard verificat, pe adresa oficială.")
@@ -326,13 +326,16 @@ export async function importVolunteerLetter(id: string, form: FormData) {
     if (intake.outreach.volunteer.agreement?.mode==="TEST") throw new Error("Test: importul public este blocat.")
     if (intake.outreach.review?.status!=="APPROVED" || intake.outreach.contactStatus!=="CONFIRMED") throw new Error("Dosarul instituției necesită aprobare.")
     const institution = await prisma.institution.findUnique({ where: { id: institutionId } })
-    if (!institution?.verified || !institution.cui || institution.cui.replace(/^RO\s*/i, "").replace(/\s/g, "") !== intake.outreach.cui) {
+    if (!institution?.verified || institution.disabledAt || !institution.cui || institution.cui.replace(/^RO\s*/i, "").replace(/\s/g, "") !== intake.outreach.cui) {
         throw new Error("Instituția trebuie verificată și să aibă CUI-ul confirmat în dosar.")
     }
     const wishes = intake.wishList.split(/[,;\n]+/).map(x => x.trim()).filter(Boolean)
     if (!wishes.length || wishes.length > 5 || wishes.some(x => x.length > 100)) throw new Error("Sunt permise 1-5 obiecte (maxim 100 caractere per obiect).")
     const scrisoareId = randomUUID()
     await prisma.$transaction(async tx => {
+        if (!(await tx.institution.findFirst({ where: { id: institutionId, disabledAt: null, verified: true }, select: { id: true } }))) {
+            throw new Error("Instituția nu mai este disponibilă.")
+        }
         const approved = await tx.volunteerOutreach.findFirst({where:{id:intake.outreachId,contactStatus:"CONFIRMED",review:{status:"APPROVED"}}})
         if (!approved) throw new Error("Dosarul instituției necesită aprobare.")
         const updated = await tx.volunteerLetterIntake.updateMany({

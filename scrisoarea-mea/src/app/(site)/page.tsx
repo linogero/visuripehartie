@@ -26,7 +26,7 @@ export const metadata = pageMetadata({
 async function getStats() {
     const { LetterModeration } = await import("@/lib/letter-moderation")
     const activeLetters = await prisma.scrisoare.count({
-        where: { moderationStatus: LetterModeration.APPROVED, status: 'ACTIV' }
+        where: { moderationStatus: LetterModeration.APPROVED, status: 'ACTIV', institution: { disabledAt: null } }
     })
     const fulfilledLetters = await getVerifiedImpactCount()
     const raised = await getLiveRaised()

@@ -23,6 +23,7 @@ export async function createUpdate(data: { title: string, body: string, type: st
 
 export async function getUpdates() {
     return prisma.update.findMany({
+        where: { isPublic: true, OR: [{ scrisoareId: null }, { scrisoare: { institution: { disabledAt: null } } }] },
         orderBy: { createdAt: 'desc' },
         take: 50,
         include: { scrisoare: { include: { institution: true } } }

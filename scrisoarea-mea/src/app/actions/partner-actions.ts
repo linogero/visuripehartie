@@ -22,9 +22,9 @@ async function requirePartner() {
     }
     const institution = await prisma.institution.findUnique({
         where: { id: session.institutionId },
-        select: { verified: true },
+        select: { verified: true, disabledAt: true },
     })
-    if (!institution?.verified) {
+    if (!institution?.verified || institution.disabledAt) {
         throw new Error("Instituția nu este încă aprobată de administrator.")
     }
     return session as typeof session & { institutionId: string }

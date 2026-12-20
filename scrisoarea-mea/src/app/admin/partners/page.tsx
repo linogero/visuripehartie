@@ -4,10 +4,14 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { approveInstitution } from "@/app/actions/auth-actions"
 import { revalidatePath } from "next/cache"
+import { PARTNER_MEDIA_PENDING, protectedInstitution } from "@/lib/partner-lifecycle"
+import Link from "next/link"
 
-export default async function PartnersAdminPage() {
+export default async function PartnersAdminPage({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
     await requireAdmin()
 
+    const { result } = await searchParams
+    const pendingMedia = await prisma.actionLog.count({ where: { actionType: PARTNER_MEDIA_PENDING } })
     const institutions = await prisma.institution.findMany({
         include: {
             users: { select: { email: true, firstName: true, lastName: true } },
@@ -25,7 +29,11 @@ export default async function PartnersAdminPage() {
                 </p>
             </div>
 
-            <div className="bg-white shadow rounded-lg overflow-hidden">
+            {result === "disabled" && <p role="status">Partenerul a fost dezactivat. Scrisorile și dovezile nu mai sunt afișate public.</p>}
+            {result === "enabled" && <p role="status">Partenerul a fost reactivat. Scrisorile păstrează starea de moderare anterioară.</p>}
+            {result === "deleted" && <p role="status">Partenerul și datele sale eligibile au fost șterse din site.</p>}
+            {pendingMedia > 0 && <p className="text-sm text-amber-800">{pendingMedia} fișiere sunt încă în curs de ștergere din stocarea site-ului.</p>}
+            <div className="overflow-x-auto rounded-lg bg-white shadow">
                 <table className="w-full text-left text-sm">
                     <thead className="bg-neutral-50 border-b">
                         <tr>
@@ -58,7 +66,7 @@ export default async function PartnersAdminPage() {
                                         <div>{inst.contactPhone}</div>
                                     </td>
                                     <td className="p-4">
-                                        {inst.verified ? (
+                                        {inst.disabledAt ? <Badge variant="outline">Dezactivată</Badge> : inst.verified ? (
                                             <Badge className="bg-emerald-100 text-emerald-800 border-none">
                                                 Aprobată
                                             </Badge>
@@ -67,7 +75,15 @@ export default async function PartnersAdminPage() {
                                         )}
                                     </td>
                                     <td className="p-4">
-                                        {!inst.verified && (
+                                        <div className="flex flex-wrap gap-2">
+                                        <Button asChild size="sm" variant="ghost"><Link href={`/admin/partners/${inst.id}`}>Detalii</Link></Button>
+                                        {!protectedInstitution(inst) && (
+                                            <Button asChild size="sm" variant="outline"><Link href={`/admin/partners/${inst.id}?action=${inst.disabledAt ? "enable" : "disable"}#administrare`}>{inst.disabledAt ? "Reactivează" : "Dezactivează"}</Link></Button>
+                                        )}
+                                        {inst.disabledAt && !protectedInstitution(inst) && (
+                                            <Button asChild size="sm" variant="ghost" className="text-red-700"><Link href={`/admin/partners/${inst.id}?action=delete#administrare`}>Șterge</Link></Button>
+                                        )}
+                                        {!inst.verified && !inst.disabledAt && (
                                             <form
                                                 action={async () => {
                                                     "use server"
@@ -80,6 +96,7 @@ export default async function PartnersAdminPage() {
                                                 </Button>
                                             </form>
                                         )}
+                                        </div>
                                     </td>
                                 </tr>
                             )

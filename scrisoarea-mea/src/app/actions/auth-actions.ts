@@ -191,7 +191,7 @@ export async function approveInstitution(institutionId: string) {
     if (role !== "ADMIN") throw new Error("Unauthorized")
 
     await prisma.institution.update({
-        where: { id: institutionId },
+        where: { id: institutionId, disabledAt: null },
         data: { verified: true },
     })
 }
