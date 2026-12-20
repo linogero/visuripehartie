@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { MonthlySupportCard } from "@/components/monthly-support"
 import { isMonthlyAmount } from "@/lib/monthly-amounts"
 
@@ -25,11 +26,10 @@ export default async function DonatieLunaraPage({
                 <MonthlySupportCard initialAmount={initialAmount} />
                 <p className="mt-6 text-center text-sm text-neutral-700">
                     Vrei să oprești o donație lunară?{" "}
-                    {portalUrl ? (
-                        <a className="underline" href={portalUrl}>Intră în Stripe cu adresa folosită la plată</a>
-                    ) : (
-                        <a className="underline" href="mailto:contact@visuripehartie.ro">Contactează-ne</a>
-                    )}.
+                    <Link className="underline" href="/profil#donatie-lunara">Mergi la donația din cont</Link>.
+                    {portalUrl && <> Ai donat fără cont?{" "}
+                        <a className="underline" href={portalUrl}>Folosește adresa de la plată în portalul pentru donatori</a>.
+                    </>}
                 </p>
             </div>
         </main>

@@ -5,12 +5,14 @@ import { getStripe, isStripeConfigured } from "@/lib/stripe"
 import { ensureMonthlyPrice, isMonthlyAmount } from "@/lib/monthly-subscription"
 
 import { redirect } from "next/navigation"
+import { revalidatePath } from "next/cache"
+import { stopOwnedMonthlyDonation } from "@/lib/monthly-stop"
+import type { MonthlyStopResult } from "@/lib/monthly-stop-flow"
 import { getSession, requireDonor } from "@/lib/auth"
 import {
     isProfileOwnerId,
     isStripeSubscriptionId,
     MONTHLY_OWNER_KEY,
-    monthlyStopPortalParams,
 } from "@/lib/monthly-management"
 
 type StartResult = { success: true; url: string } | { success: false; error: string }
@@ -68,25 +70,26 @@ export async function startMonthlySubscription(amount: number): Promise<StartRes
     }
 }
 
-export async function stopMonthlyDonation(formData: FormData) {
+async function updateMonthlyDonation(formData: FormData, retryEmail: boolean) {
     const user = await requireDonor()
-    const subscriptionId = String(formData.get("subscriptionId") || "")
-    if (!isStripeConfigured() || !isStripeSubscriptionId(subscriptionId)) {
-        redirect("/profil?donatie=eroare#donatie-lunara")
+    const subscriptionId = formData.get("subscriptionId")
+    let result: MonthlyStopResult = "eroare"
+    if (typeof subscriptionId === "string" && isStripeSubscriptionId(subscriptionId)) {
+        try {
+            result = await stopOwnedMonthlyDonation(user, subscriptionId, retryEmail)
+        } catch {
+            console.error("[monthly-stop] could not verify subscription state")
+        }
     }
+    revalidatePath("/profil")
+    redirect(`/profil?donatie=${result}#donatie-lunara`)
+}
 
-    let portalUrl: string
-    try {
-        const stripe = getStripe()
-        const subscription = await stripe.subscriptions.retrieve(subscriptionId)
-        const returnUrl = SITE_URL + "/profil?donatie=" + encodeURIComponent(subscription.id) + "#donatie-lunara"
-        const params = monthlyStopPortalParams(subscription, user.id, returnUrl)
-        if (!params) throw new Error("Unmanaged monthly subscription")
-        const portal = await stripe.billingPortal.sessions.create(params)
-        portalUrl = portal.url
-    } catch {
-        // Do not expose Stripe errors or subscription identifiers to an unverified caller.
-        redirect("/profil?donatie=eroare#donatie-lunara")
-    }
-    redirect(portalUrl)
+export async function stopMonthlyDonation(formData: FormData) {
+    if (formData.get("confirm") !== "yes") redirect("/profil?donatie=eroare#donatie-lunara")
+    return updateMonthlyDonation(formData, false)
+}
+
+export async function retryMonthlyCancellationEmail(formData: FormData) {
+    return updateMonthlyDonation(formData, true)
 }

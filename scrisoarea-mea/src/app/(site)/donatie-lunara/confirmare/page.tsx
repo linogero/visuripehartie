@@ -50,16 +50,12 @@ export default async function DonatieLunaraConfirmarePage({
                             {formatCurrency(amount)} se reînnoiesc în fiecare lună și susțin funcționarea platformei, nu o scrisoare anume.
                         </p>
                         <p className="text-sm text-slate-500">Nu publicăm numele tău.</p>
-                        {portalUrl ? (
-                            <Button asChild variant="outline" className="rounded-full">
-                                <a href={portalUrl}>Oprește donația lunară prin Stripe</a>
-                            </Button>
-                        ) : (
-                            <p className="text-sm text-slate-600">
-                                Pentru oprirea donației, folosește profilul sau scrie-ne la{" "}
-                                <a className="underline" href="mailto:contact@visuripehartie.ro">contact@visuripehartie.ro</a>.
-                            </p>
-                        )}
+                        <Button asChild variant="outline" className="rounded-full">
+                            <Link href="/profil#donatie-lunara">Gestionează donația din cont</Link>
+                        </Button>
+                        {portalUrl && <p className="text-sm text-slate-600">
+                            Ai donat fără cont?{" "}<a className="underline" href={portalUrl}>Deschide portalul pentru donatori</a>.
+                        </p>}
                     </>
                 ) : (
                     <>

@@ -61,7 +61,7 @@ export default async function DonorProfilePage({
 
             <div className="max-w-5xl mx-auto px-4 -mt-16 space-y-12">
                 <Suspense fallback={<p id="donatie-lunara" className="text-sm text-neutral-600">Se încarcă donația lunară…</p>}>
-                    <MonthlyDonationManagement userId={session.id} returnedId={typeof donatie === "string" ? donatie : undefined} />
+                    <MonthlyDonationManagement profile={session} result={typeof donatie === "string" ? donatie : undefined} />
                 </Suspense>
 
                 {/* Stats Grid */}
