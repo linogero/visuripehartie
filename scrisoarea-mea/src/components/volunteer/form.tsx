@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 
 export function VolunteerForm({ action, children, className = "", successMessage = "Salvat.", redirectTo }: {
-    action: (form: FormData) => Promise<void | {ok:boolean;message:string}>; children: ReactNode; className?: string; successMessage?: string; redirectTo?: string
+    action: (form: FormData) => Promise<void | {ok:boolean;message:string;nextPath?:string}>; children: ReactNode; className?: string; successMessage?: string; redirectTo?: string
 }) {
     const [ready,setReady] = useState(false)
     useEffect(()=>setReady(true),[])
@@ -23,7 +23,8 @@ export function VolunteerForm({ action, children, className = "", successMessage
             const result = await action(data)
             if(result) setFailed(!result.ok)
             setMessage(result?.message || successMessage)
-            if (redirectTo) router.push(redirectTo)
+            const destination = result?.nextPath || (result?.ok !== false ? redirectTo : undefined)
+            if (destination) router.push(destination)
             router.refresh()
         } catch {
             setFailed(true)

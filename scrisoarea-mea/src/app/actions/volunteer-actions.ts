@@ -51,6 +51,8 @@ export async function inviteVolunteer(form: FormData) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Email invalid.")
     const terms = readOfferTerms(form, name, email)
     const existing = await prisma.volunteer.findUnique({where:{email},include:{agreement:true}})
+    const expectedVolunteerId = textField(form, "existingVolunteerId", 100, false)
+    if (expectedVolunteerId && expectedVolunteerId !== existing?.id) throw new Error("Invitația existentă nu corespunde adresei.")
     if (existing && (existing.status !== "INVITED" || existing.agreement || existing.signedConfirmedAt)) throw new Error("Există deja o invitație sau un contract.")
     const mode = form.get("testMode")==="on" ? "TEST" : "REAL"
     const document = (mode==="TEST" ? "TEST – DOCUMENT DEMONSTRATIV, FĂRĂ VALOARE CONTRACTUALĂ. Nu este permisă activitate reală.\n\n" : "PROIECT DE CONTRACT – necesită semnături valabile înainte de activitate.\n\n")+agreementDocument(terms)
@@ -66,7 +68,8 @@ export async function inviteVolunteer(form: FormData) {
         await tx.volunteerInvitation.upsert({where:{volunteerId:volunteer.id},create:{volunteerId:volunteer.id},update:{status:"PENDING",attemptedAt:null}})
         return volunteer.id
     })
-    return await deliverInvitation(id)
+    const delivery = await deliverInvitation(id)
+    return { ...delivery, nextPath: `${adminPath}?voluntar=${encodeURIComponent(id)}&tab=contract&invitatie=${delivery.ok ? "trimisa" : "esuata"}` }
 }
 
 function readOfferTerms(form: FormData, name: string, email: string) {
