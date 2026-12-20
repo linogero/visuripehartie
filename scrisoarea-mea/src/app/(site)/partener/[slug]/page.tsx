@@ -7,6 +7,11 @@ import { Metadata } from 'next'
 import { generateOrganizationSchema } from "@/lib/seo/jsonld"
 import { pendingReservationInclude } from "@/lib/letters"
 import { getVerifiedImpactCount } from "@/lib/impact"
+import {
+    INDIVIDUAL_CASES_PROFILE_DESCRIPTION,
+    institutionPublicDisplayName,
+    isIndividualCasesProfile,
+} from "@/lib/individual-cases-partner"
 
 export const dynamic = "force-dynamic"
 
@@ -15,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     const partner = await prisma.institution.findUnique({ where: { slug } })
     if (!partner) return { title: 'Partener Inexistent' }
 
-    const name = partner.publicName || partner.name
+    const name = institutionPublicDisplayName(partner)
     const { pageMetadata } = await import("@/lib/seo/metadata")
     return pageMetadata({
         title: `${name} — partener verificat`,
@@ -48,7 +53,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ slug: 
     const fulfilledCount = await getVerifiedImpactCount(partner.id)
     const jsonLd = {
         ...generateOrganizationSchema(),
-        name: partner.publicName || partner.name,
+        name: institutionPublicDisplayName(partner),
         description: partner.descriptionPublic,
         url: partner.website
     }
@@ -65,11 +70,11 @@ export default async function PartnerPage({ params }: { params: Promise<{ slug: 
                 <div className="container mx-auto px-4 py-12">
                     <div className="flex flex-col md:flex-row items-start gap-8">
                         <div className="w-24 h-24 bg-slate-100 rounded-xl flex items-center justify-center border text-slate-300 font-bold text-3xl overflow-hidden">
-                            {partner.logoUrl ? <img src={partner.logoUrl} className="w-full h-full object-cover" alt="Logo" /> : (partner.publicName || partner.name).charAt(0)}
+                            {partner.logoUrl ? <img src={partner.logoUrl} className="w-full h-full object-cover" alt="Logo" /> : institutionPublicDisplayName(partner).charAt(0)}
                         </div>
                         <div className="flex-1">
                             <div className="flex items-center gap-3 mb-2">
-                                <h1 className="text-3xl font-bold text-slate-900">{partner.publicName || partner.name}</h1>
+                                <h1 className="text-3xl font-bold text-slate-900">{institutionPublicDisplayName(partner)}</h1>
                                 {partner.verified && (
                                     <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100 border-none gap-1 pl-1 pr-2">
                                         <CheckCircle2 className="w-3 h-3" /> Partener Verificat
@@ -87,7 +92,12 @@ export default async function PartnerPage({ params }: { params: Promise<{ slug: 
                                     </>
                                 )}
                             </p>
-                            <p className="text-slate-700 max-w-2xl leading-relaxed">{partner.descriptionPublic || "Această instituție nu a adăugat încă o descriere publică."}</p>
+                            <p className="text-slate-700 max-w-2xl leading-relaxed">
+                                {partner.descriptionPublic ||
+                                    (isIndividualCasesProfile(partner.profileKind)
+                                        ? INDIVIDUAL_CASES_PROFILE_DESCRIPTION
+                                        : "Această instituție nu a adăugat încă o descriere publică.")}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -106,10 +116,19 @@ export default async function PartnerPage({ params }: { params: Promise<{ slug: 
                     </div>
                     <div className="bg-blue-50 p-4 rounded-lg flex items-start gap-3">
                         <CheckCircle2 className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                        <div className="text-sm text-blue-800">
-                            <strong>Instituție Verificată.</strong> <br />
-                            Această organizație a fost auditată legal și operațional înainte de a primi dreptul de a publica cazuri.
-                        </div>
+                            <div className="text-sm text-blue-800">
+                                {isIndividualCasesProfile(partner.profileKind) ? (
+                                    <>
+                                        <strong>Cazuri administrate de ONG.</strong> <br />
+                                        Scrisorile apar public numai după verificarea și moderarea echipei Visuri pe hârtie.
+                                    </>
+                                ) : (
+                                    <>
+                                        <strong>Instituție Verificată.</strong> <br />
+                                        Această organizație a fost auditată legal și operațional înainte de a primi dreptul de a publica cazuri.
+                                    </>
+                                )}
+                            </div>
                     </div>
                 </div>
             </div>

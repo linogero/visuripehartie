@@ -20,7 +20,13 @@ interface CampaignSummary {
     slug: string
 }
 
-export default function NewScrisoareForm({ campaigns }: { campaigns: CampaignSummary[] }) {
+export default function NewScrisoareForm({
+    campaigns,
+    individualCases = false,
+}: {
+    campaigns: CampaignSummary[]
+    individualCases?: boolean
+}) {
     const [items, setItems] = useState([{ name: '', size: '', estimatedValue: 0, quantity: 1 }]) // Added quantity default for potential future use, though not used in UI yet
     const [loading, setLoading] = useState(false)
     const [campaignId, setCampaignId] = useState<string>("")
@@ -211,10 +217,18 @@ export default function NewScrisoareForm({ campaigns }: { campaigns: CampaignSum
                             </div>
 
                             <div className="space-y-2">
-                                <Label>Note pentru administrator (opțional)</Label>
+                                <Label>
+                                    {individualCases
+                                        ? "Referință internă a cazului / note pentru administrator (opțional)"
+                                        : "Note pentru administrator (opțional)"}
+                                </Label>
                                 <Textarea
                                     name="partnerNotes"
-                                    placeholder="Informații interne pentru echipa de moderare (nu apar public)."
+                                    placeholder={
+                                        individualCases
+                                            ? "Referință internă a familiei sau a cazului. Nu apare public."
+                                            : "Informații interne pentru echipa de moderare (nu apar public)."
+                                    }
                                     className="h-20"
                                 />
                             </div>

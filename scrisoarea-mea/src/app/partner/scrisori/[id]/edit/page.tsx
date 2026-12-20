@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth"
 import { notFound, redirect } from "next/navigation"
 import { canPartnerEdit } from "@/lib/letter-moderation"
 import { parseWishlistItems } from "@/lib/letter-items"
+import { isIndividualCasesProfile } from "@/lib/individual-cases-partner"
 import EditScrisoareForm from "./edit-letter-form"
 
 export default async function EditScrisoarePage({
@@ -29,6 +30,11 @@ export default async function EditScrisoarePage({
         select: { id: true, title: true, slug: true },
     })
 
+    const institution = await prisma.institution.findUnique({
+        where: { id: session.institutionId },
+        select: { profileKind: true },
+    })
+
     return (
         <div className="container mx-auto py-8">
             <Link
@@ -40,6 +46,7 @@ export default async function EditScrisoarePage({
             </Link>
             <EditScrisoareForm
                 campaigns={campaigns}
+                individualCases={isIndividualCasesProfile(institution?.profileKind)}
                 letter={{
                     id: letter.id,
                     childFirstName: letter.childFirstName,

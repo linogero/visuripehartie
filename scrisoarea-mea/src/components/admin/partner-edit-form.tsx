@@ -40,6 +40,21 @@ export function PartnerEditForm({ partner }: { partner: any }) {
             </div>
 
             <div className="space-y-2">
+                <label className="text-sm font-medium">Tip profil public</label>
+                <select
+                    name="profileKind"
+                    defaultValue={partner.profileKind === "INDIVIDUAL_CASES" ? "INDIVIDUAL_CASES" : "STANDARD"}
+                    className="w-full border rounded-md h-10 px-3 text-sm"
+                >
+                    <option value="STANDARD">Partener instituțional</option>
+                    <option value="INDIVIDUAL_CASES">Cazuri individuale administrate de ONG</option>
+                </select>
+                <p className="text-xs text-slate-500">
+                    Profilul de cazuri individuale păstrează denumirea juridică separată de numele public.
+                </p>
+            </div>
+
+            <div className="space-y-2">
                 <label className="text-sm font-medium">Descriere Publică</label>
                 <Textarea name="descriptionPublic" defaultValue={partner.descriptionPublic || ''} className="min-h-[120px]" />
             </div>

@@ -36,8 +36,10 @@ type InitialLetter = {
 export default function EditScrisoareForm({
     campaigns,
     letter,
+    individualCases = false,
 }: {
     campaigns: CampaignSummary[]
+    individualCases?: boolean
     letter: InitialLetter
 }) {
     const [items, setItems] = useState(
@@ -244,7 +246,11 @@ export default function EditScrisoareForm({
                             </div>
 
                             <div className="space-y-2">
-                                <Label>Note pentru administrator (opțional)</Label>
+                                <Label>
+                                    {individualCases
+                                        ? "Referință internă a cazului / note pentru administrator (opțional)"
+                                        : "Note pentru administrator (opțional)"}
+                                </Label>
                                 <Textarea
                                     name="partnerNotes"
                                     className="h-20"

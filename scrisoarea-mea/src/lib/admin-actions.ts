@@ -13,6 +13,8 @@ export async function updatePartnerProfile(partnerId: string, formData: FormData
     const descriptionPublic = formData.get('descriptionPublic') as string
     const website = formData.get('website') as string
     const logoUrl = formData.get('logoUrl') as string
+    const profileKindRaw = String(formData.get('profileKind') || 'STANDARD')
+    const profileKind = profileKindRaw === 'INDIVIDUAL_CASES' ? 'INDIVIDUAL_CASES' : 'STANDARD'
 
     await prisma.institution.update({
         where: { id: partnerId },
@@ -21,7 +23,8 @@ export async function updatePartnerProfile(partnerId: string, formData: FormData
             slug,
             descriptionPublic,
             website,
-            logoUrl
+            logoUrl,
+            profileKind
         }
     })
 

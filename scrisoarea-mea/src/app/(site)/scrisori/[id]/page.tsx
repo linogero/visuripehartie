@@ -26,6 +26,11 @@ import {
 } from "@/lib/letter-moderation"
 import { getFundAllocatedToLetter } from "@/lib/fund"
 import { parseWishlistItems, publicItemPrice } from "@/lib/letter-items"
+import {
+    institutionPublicDisplayName,
+    isIndividualCasesProfile,
+    publicLetterPartnerExplanation,
+} from "@/lib/individual-cases-partner"
 
 import PartnerActionsPanel from "@/components/partner-actions-panel"
 import { Button } from "@/components/ui/button"
@@ -73,7 +78,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     const location = [letter.institution?.city, letter.institution?.county].filter(Boolean).join(", ")
     const category = categoryLabel(letter.category)
     const title = `Donează pentru ${letter.childFirstName}, ${letter.childAge} ani${location ? ` — ${location}` : ""}`
+    const individualExplanation = publicLetterPartnerExplanation(letter.institution, true)
     const description = letter.childStory?.slice(0, 150)
+        || individualExplanation
         || `Scrisoare verificată pe visuripehartie.ro: ajută-l pe ${letter.childFirstName} (${letter.childAge} ani) cu ${category.toLowerCase()}.${location ? ` Caz din ${location}.` : ""} Mai sunt ${remaining} RON până la țintă.`
     const path = `/scrisori/${letter.slug || letter.id}`
     const ogUrl = ogImageUrl(`Dorința lui ${letter.childFirstName}`, letter.childStory?.slice(0, 50) || category, "Ajutor")
@@ -261,15 +268,23 @@ export default async function ScrisoarePage({ params }: { params: Promise<{ id: 
                         </p>
                     ) : null}
                     <p data-seo-summary className="text-slate-600 max-w-2xl">
-                        Scrisoare verificată pe visuripehartie.ro. {letter.childFirstName} are {letter.childAge} ani
-                        {letter.institution.county ? ` și este ajutat printr-un partener din ${letter.institution.city}, ${letter.institution.county}` : ""}.
-                        Categoria: {categoryLabel(letter.category)}. Donațiile merg 100% către cadou, iar predarea se face la instituție, nu la adresa copilului.
+                        {isIndividualCasesProfile(letter.institution.profileKind) ? (
+                            publiclyVisible
+                                ? publicLetterPartnerExplanation(letter.institution, true)
+                                : "Scrisoarea este în curs de verificare și nu este încă publică."
+                        ) : (
+                            <>
+                                Scrisoare verificată pe visuripehartie.ro. {letter.childFirstName} are {letter.childAge} ani
+                                {letter.institution.county ? ` și este ajutat printr-un partener din ${letter.institution.city}, ${letter.institution.county}` : ""}.
+                                Categoria: {categoryLabel(letter.category)}. Donațiile merg 100% către cadou, iar predarea se face la instituție, nu la adresa copilului.
+                            </>
+                        )}
                     </p>
 
                     <div className="flex items-center gap-2 text-slate-500 text-lg">
                         <span>adusă de</span>
                         <Link href={`/partener/${letter.institution.slug}`} className="font-medium text-blue-600 hover:underline decoration-blue-200 underline-offset-4">
-                            {letter.institution.publicName || letter.institution.name}
+                            {institutionPublicDisplayName(letter.institution)}
                         </Link>
                         {letter.institution.verified && (
                             <span className="inline-flex items-center justify-center w-5 h-5 bg-blue-100 text-blue-600 rounded-full text-[10px]" title="Verificat">✓</span>

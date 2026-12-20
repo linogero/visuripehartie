@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "node scripts/prepare-volunteers-on-vercel.mjs && next build",
+    "build": "node scripts/prepare-volunteers-on-vercel.mjs && node scripts/prepare-institution-profile-on-vercel.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
@@ -13,7 +13,8 @@
     "db:seed": "npx tsx --env-file=.env prisma/seed.ts",
     "db:sync-admin": "npx tsx --env-file=.env scripts/sync-admin.ts",
     "db:push-turso": "npx tsx scripts/push-turso.ts",
-    "email:test": "npx tsx --env-file=.env scripts/test-email.ts"
+    "email:test": "npx tsx --env-file=.env scripts/test-email.ts",
+    "partner:configure-individual-cases": "npx tsx --env-file=.env scripts/configure-individual-cases-partner.ts"
   },
   "prisma": {
     "seed": "npx tsx --env-file=.env prisma/seed.ts"

@@ -112,6 +112,8 @@ model Institution {
   website          String?
 
   verified       Boolean  @default(false)
+  // STANDARD = instituție parteneră; INDIVIDUAL_CASES = profil ONG pentru cazuri individuale
+  profileKind    String   @default("STANDARD")
   
   county         String   
   city           String

@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge"
 import { InDeliveryTag, ReservedHoursTag } from "@/components/letters/reserved-tag"
 import { formatCurrency } from "@/lib/utils"
 import { PlayCircle } from "lucide-react"
+import { institutionPublicDisplayName } from "@/lib/individual-cases-partner"
 
 // Minimal simplified card for reuse
 interface ScrisoareCardProps {
@@ -108,10 +109,10 @@ export function ScrisoareCard({ letter }: ScrisoareCardProps) {
                             <span>Poveste adusă de</span>
                             {institution.slug ? (
                                 <Link href={`/partener/${institution.slug}`} className="font-medium text-slate-700 hover:text-blue-600 hover:underline">
-                                    {institution.publicName || institution.name}
+                                    {institutionPublicDisplayName(institution)}
                                 </Link>
                             ) : (
-                                <span className="font-medium text-slate-700">{institution.publicName || institution.name}</span>
+                                <span className="font-medium text-slate-700">{institutionPublicDisplayName(institution)}</span>
                             )}
                             {institution.verified && (
                                 <span className="inline-block w-3 h-3 text-blue-500" title="Organizație Verificată">

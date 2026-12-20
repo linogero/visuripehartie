@@ -38,7 +38,7 @@ export async function GET(request: Request) {
             collectedAmount: true,
             createdAt: true,
             institution: {
-                select: { county: true, city: true }
+                select: { county: true, city: true, publicName: true, name: true }
             }
         },
         skip: (page - 1) * limit,
@@ -55,6 +55,9 @@ export async function GET(request: Request) {
         location: {
             county: l.institution.county,
             city: l.institution.city
+        },
+        partner: {
+            publicName: l.institution.publicName || l.institution.name,
         },
         financial: {
             target: publicTargetAmount(l),
