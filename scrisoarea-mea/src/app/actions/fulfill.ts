@@ -18,8 +18,8 @@ export async function createFulfillmentClaim(scrisoareId: string) {
     // Atomic check: Is it already claimed or fully funded?
     // We capture result here
     const result = await prisma.$transaction(async (tx) => {
-        const letter = await tx.scrisoare.findUniqueOrThrow({ where: { id: scrisoareId } })
-        if (!isApprovedPublic(letter.moderationStatus)) {
+        const letter = await tx.scrisoare.findUniqueOrThrow({ where: { id: scrisoareId }, include: { institution: { select: { disabledAt: true } } } })
+        if (letter.institution.disabledAt || !isApprovedPublic(letter.moderationStatus)) {
             throw new Error("Această dorință nu mai este disponibilă.")
         }
 

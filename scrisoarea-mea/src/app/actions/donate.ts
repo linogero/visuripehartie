@@ -51,11 +51,12 @@ export async function startStripeDonation(formData: FormData): Promise<StartResu
     const letter = await prisma.scrisoare.findUnique({
         where: { id: scrisoareId },
         include: {
+            institution: { select: { disabledAt: true } },
             reservations: { where: { status: "PENDING", expiresAt: { gt: new Date() } } },
         },
     })
     if (!letter) return fail("Scrisoare inexistentă.")
-    if (!isApprovedPublic(letter.moderationStatus)) {
+    if (letter.institution.disabledAt || !isApprovedPublic(letter.moderationStatus)) {
         return fail("Această scrisoare nu acceptă donații.")
     }
     if (!canDonate(session, letter)) {
@@ -85,19 +86,25 @@ export async function startStripeDonation(formData: FormData): Promise<StartResu
     if (remaining <= 0) return fail("Ținta a fost atinsă. Donațiile sunt închise.")
     if (amount > remaining) return fail(`Suma maximă rămasă este ${remaining} RON.`)
 
-    const donation = await prisma.donation.create({
-        data: {
-            amount,
-            currency: "RON",
-            donorEmail: email,
-            donorName: isAnonymous ? "Anonim" : `${firstName} ${lastName}`,
-            isAnonymous,
-            status: "PENDING",
-            scrisoareId,
-            payerUserId: session?.id,
-            payerRole: session?.role,
-        },
-    })
+    const donation = await prisma.$transaction(async tx => {
+        if (!(await tx.scrisoare.findFirst({
+            where: { id: scrisoareId, institution: { disabledAt: null } }, select: { id: true },
+        }))) return null
+        return tx.donation.create({
+            data: {
+                amount,
+                currency: "RON",
+                donorEmail: email,
+                donorName: isAnonymous ? "Anonim" : `${firstName} ${lastName}`,
+                isAnonymous,
+                status: "PENDING",
+                scrisoareId,
+                payerUserId: session?.id,
+                payerRole: session?.role,
+            },
+        })
+    }).catch(() => null)
+    if (!donation) return fail("Donația nu poate fi inițiată pentru această scrisoare.")
 
     try {
         const stripe = getStripe()

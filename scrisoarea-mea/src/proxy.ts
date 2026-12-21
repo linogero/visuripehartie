@@ -41,6 +41,18 @@ export async function proxy(request: NextRequest) {
         return NextResponse.redirect(url, 308)
     }
 
+    if (pathname === "/transparenta/tranzactii" || pathname.startsWith("/transparenta/tranzactii/")) {
+        const session = await auth.api.getSession({ headers: request.headers })
+        const role = (session?.user as { role?: string } | undefined)?.role
+        if (!session) {
+            return NextResponse.redirect(new URL("/admin/login", request.url))
+        }
+        if (role !== "ADMIN") {
+            return NextResponse.redirect(new URL("/admin/login?error=AccessDenied", request.url))
+        }
+        return withPathname(request, { noStore: true })
+    }
+
     const needsAuth =
         pathname.startsWith("/admin") ||
         pathname.startsWith("/partner") ||

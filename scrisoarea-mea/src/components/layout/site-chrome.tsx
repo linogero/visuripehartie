@@ -2,8 +2,8 @@ import Link from "next/link"
 import Image from "next/image"
 import { getSession } from "@/lib/auth"
 import { HeaderNavClient } from "@/components/layout/header-nav-client"
-import { Button } from "@/components/ui/button"
 import { LegalLink } from "@/components/legal/legal-dialog"
+import { FooterAccessButtons } from "@/components/layout/footer-access-buttons"
 
 const LOGO_SRC = "/brand/visuri-pe-hartie-logo.webp"
 const LOGO_WIDTH = 2050
@@ -113,14 +113,7 @@ export async function SiteFooter() {
                     </div>
                 </div>
                 <div className="flex flex-wrap gap-4 items-center justify-center">
-                    <Button asChild variant="outline" size="sm" className="h-10 px-4">
-                        <Link href="/admin">Acces Admin</Link>
-                    </Button>
-                    {showPartnerAccess ? (
-                        <Button asChild size="sm" className="h-10 px-4 bg-slate-800 hover:bg-slate-900">
-                            <Link href="/partner">Acces Parteneri</Link>
-                        </Button>
-                    ) : null}
+                    <FooterAccessButtons showPartnerAccess={showPartnerAccess} />
                 </div>
             </div>
         </footer>

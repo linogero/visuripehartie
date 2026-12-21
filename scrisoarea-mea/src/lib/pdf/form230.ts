@@ -10,6 +10,7 @@ import {
 } from "pdf-lib"
 
 export type Form230Input = {
+    fiscalYear?: number
     lastName: string
     fatherInitial: string
     firstName: string
@@ -78,15 +79,6 @@ function pdfSafe(text: string) {
         .replace(/ț|ţ/gi, (m) => (m === m.toUpperCase() ? "T" : "t"))
 }
 
-function fitText(text: string, font: PDFFont, size: number, maxWidth: number) {
-    let t = pdfSafe(text)
-    if (font.widthOfTextAtSize(t, size) <= maxWidth) return t
-    while (t.length > 0 && font.widthOfTextAtSize(`${t}…`, size) > maxWidth) {
-        t = t.slice(0, -1)
-    }
-    return t ? `${t}…` : ""
-}
-
 function drawInRect(
     page: PDFPage,
     font: PDFFont,
@@ -94,13 +86,15 @@ function drawInRect(
     text: string,
     size = 9
 ) {
-    const value = fitText(text, font, size, rect.w - 4)
+    const value = pdfSafe(text)
     if (!value) return
-    const textHeight = size
+    const width = font.widthOfTextAtSize(value, size)
+    const actualSize = width > rect.w - 4 ? size * (rect.w - 4) / width : size
+    if (actualSize < 5) throw new Error("Un câmp nu încape integral în PDF.")
     page.drawText(value, {
         x: rect.x + 2,
-        y: rect.y + (rect.h - textHeight) / 2,
-        size,
+        y: rect.y + (rect.h - actualSize) / 2,
+        size: actualSize,
         font,
         color: rgb(0, 0, 0),
     })
@@ -121,7 +115,7 @@ function resolveTemplatePath() {
 }
 
 export function getForm230FiscalYear(): number {
-    const raw = process.env.FORM_230_FISCAL_YEAR?.trim()
+    const raw = process.env.FORM_230_FISCAL_YEAR?.trim() || process.env.NEXT_PUBLIC_FORM_230_FISCAL_YEAR?.trim()
     const year = raw ? Number(raw) : new Date().getFullYear() - 1
     if (!Number.isInteger(year) || year < 2000 || year > 2100) {
         throw new Error("FORM_230_FISCAL_YEAR must be a 4-digit year (e.g. 2025)")
@@ -148,27 +142,31 @@ export function getAssociationForm230Defaults() {
 }
 
 async function embedSignature(pdfDoc: PDFDocument, signatureBase64: string) {
-    const raw = signatureBase64.includes(",")
-        ? signatureBase64.split(",")[1]
-        : signatureBase64
-    const input = Buffer.from(raw, "base64")
-
-    // Signature pad is a large blank canvas — trim transparent padding so ink fills the box.
-    let trimmed: Buffer
     try {
-        trimmed = await sharp(input)
-            .trim({ threshold: 10 })
-            .png()
-            .toBuffer()
+        if (signatureBase64.length > 650_000 || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signatureBase64)) throw new Error()
+        const input = Buffer.from(signatureBase64.split(",")[1], "base64")
+        const bitmap = sharp(input, { limitInputPixels: 6_000_000 })
+        if ((await bitmap.metadata()).format !== "png") throw new Error()
+        const { data, info } = await bitmap.clone().ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+        let ink = 0
+        for (let i = 0; i < data.length; i += info.channels) {
+            if (data[i + 3] > 64 && Math.min(data[i], data[i + 1], data[i + 2]) < 160) ink++
+        }
+        if (ink < 12) throw new Error()
+        return await pdfDoc.embedPng(await bitmap.trim({ threshold: 10 }).png().toBuffer())
     } catch {
-        trimmed = input
+        const error = new Error("Semnătura lipsește sau nu este lizibilă.")
+        error.name = "Form230SignatureError"
+        throw error
     }
+}
 
-    try {
-        return await pdfDoc.embedPng(trimmed)
-    } catch {
-        return await pdfDoc.embedJpg(trimmed)
-    }
+function validRomanianIban(iban: string) {
+    const value = iban.replace(/\s+/g, "")
+    if (!/^RO\d{2}[A-Z]{4}[A-Z0-9]{16}$/.test(value)) return false
+    const digits = (value.slice(4) + value.slice(0, 4))
+        .replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55))
+    return BigInt(digits) % BigInt(97) === BigInt(1)
 }
 
 /**
@@ -183,9 +181,12 @@ export async function generateOfficialForm230(data: Form230Input): Promise<Uint8
     const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
     const page = pdfDoc.getPage(0)
 
-    const fiscalYear = getForm230FiscalYear()
+    const fiscalYear = data.fiscalYear ?? getForm230FiscalYear()
     const assoc = getAssociationForm230Defaults()
     const percent = data.percent ?? assoc.percent
+    if (!Number.isInteger(fiscalYear) || fiscalYear < 2000 || fiscalYear > 2100 || !assoc.name ||
+        !/^\d{2,10}$/.test(assoc.cui) || !validRomanianIban(assoc.iban) || !Number.isFinite(percent) ||
+        percent <= 0 || percent > 3.5) throw new Error("Datele beneficiarului sau anul fiscal nu sunt configurate corect.")
 
     // Native AcroForm fields that accept text reliably
     try {
@@ -204,36 +205,22 @@ export async function generateOfficialForm230(data: Form230Input): Promise<Uint8
         drawInRect(page, font, F.cnp, data.cnp, 10)
     }
 
-    // Destination: nonprofit entity (not private scholarship)
-    try {
-        form.getCheckBox(CHECK.scholarship).uncheck()
-    } catch {
-        /* optional */
-    }
-    try {
-        form.getCheckBox(CHECK.nonprofit).check()
-    } catch {
-        /* draw mark */
-        page.drawText("X", {
-            x: 216.6 + 2,
-            y: 434.2 + 1,
-            size: 10,
-            font,
-        })
-    }
-    if (data.optionTwoYears) {
-        try {
-            form.getCheckBox(CHECK.twoYears).check()
-        } catch {
-            page.drawText("X", { x: 322.8 + 2, y: 414.6 + 1, size: 10, font })
-        }
-    }
-    if (data.shareDataWithBeneficiary !== false) {
-        try {
-            form.getCheckBox(CHECK.shareData).check()
-        } catch {
-            page.drawText("X", { x: 27.7 + 2, y: 304.5 + 1, size: 10, font })
-        }
+    // Replace the interactive checkboxes with visible marks in the finished copy.
+    // PDF viewers differ in how they render the ANAF template's widget appearances.
+    for (const [name, checked] of [
+        [CHECK.scholarship, false],
+        [CHECK.nonprofit, true],
+        [CHECK.twoYears, data.optionTwoYears === true],
+        [CHECK.shareData, data.shareDataWithBeneficiary === true],
+    ] as const) {
+        const field = form.getCheckBox(name)
+        const widget = field.acroField.getWidgets()[0]
+        if (!widget) throw new Error("Lipsește o bifă din șablonul ANAF.")
+        const { x, y, width, height } = widget.getRectangle()
+        field.defaultUpdateAppearances()
+        form.removeField(field)
+        page.drawRectangle({ x, y, width, height, borderWidth: 0.6, borderColor: rgb(0, 0, 0) })
+        if (checked) page.drawText("X", { x: x + 3, y: y + 3, size: 10, font })
     }
 
     // Section I overlays (button fields are not fillable via pdf-lib)
@@ -264,29 +251,18 @@ export async function generateOfficialForm230(data: Form230Input): Promise<Uint8
 
     // Signature – thin box immediately to the RIGHT of "Semnătură contribuabil"
     // (AcroForm #field[29]: x≈138, y≈100, w≈134, h≈15)
-    if (data.signatureBase64) {
-        try {
-            const img = await embedSignature(pdfDoc, data.signatureBase64)
-            const pad = 1.5
-            const box = {
-                x: F.signature.x + pad,
-                y: F.signature.y + pad,
-                w: F.signature.w - pad * 2,
-                h: F.signature.h - pad * 2,
-            }
-            const scale = Math.min(box.w / img.width, box.h / img.height)
-            const w = Math.max(img.width * scale, 1)
-            const h = Math.max(img.height * scale, 1)
-            page.drawImage(img, {
-                x: box.x + (box.w - w) / 2,
-                y: box.y + (box.h - h) / 2,
-                width: w,
-                height: h,
-            })
-        } catch (e) {
-            console.error("[Form230] signature embed failed", e)
-        }
+    const img = await embedSignature(pdfDoc, data.signatureBase64)
+    const pad = 1.5
+    const box = {
+        x: F.signature.x + pad, y: F.signature.y + pad,
+        w: F.signature.w - pad * 2, h: F.signature.h - pad * 2,
     }
+    const scale = Math.min(box.w / img.width, box.h / img.height)
+    const width = img.width * scale
+    const height = img.height * scale
+    page.drawImage(img, {
+        x: box.x + (box.w - width) / 2, y: box.y + (box.h - height) / 2, width, height,
+    })
 
     try {
         form.updateFieldAppearances(font)

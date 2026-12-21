@@ -291,8 +291,11 @@ export async function allocateFundToLetterInTx(
         throw new Error(`Sold insuficient. Disponibil: ${formatRon(available)}.`)
     }
 
-    const letter = await tx.scrisoare.findUnique({ where: { id: input.letterId } })
+    const letter = await tx.scrisoare.findUnique({
+        where: { id: input.letterId }, include: { institution: { select: { disabledAt: true } } },
+    })
     if (!letter) throw new Error("Scrisoare inexistentă.")
+    if (letter.institution.disabledAt) throw new Error("Instituția este dezactivată.")
 
     const blockedStatuses = [
         "EXTERN_FULFILLED",

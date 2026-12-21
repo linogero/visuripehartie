@@ -15,6 +15,7 @@ export async function generateStaticParams() {
     try {
         const institutions = await prisma.institution.findMany({
             where: {
+                disabledAt: null,
                 scrisori: {
                     some: { moderationStatus: { in: [LetterModeration.APPROVED, "APPROVED"] } },
                 },
@@ -41,7 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 async function findCountyName(slug: string) {
-    const institutions = await prisma.institution.findMany({ select: { county: true } })
+    const institutions = await prisma.institution.findMany({ where: { disabledAt: null }, select: { county: true } })
     return institutions.find((row) => slugifyRo(row.county) === slug)?.county
 }
 
@@ -53,7 +54,7 @@ export default async function CountyLettersPage({ params }: { params: Promise<{ 
     const letters = await prisma.scrisoare.findMany({
         where: {
             ...publicWishlistWhere,
-            institution: { county },
+            institution: { county, disabledAt: null },
         },
         orderBy: { createdAt: "desc" },
         include: { institution: true, campaign: true, fulfillmentClaims: pendingReservationInclude() },

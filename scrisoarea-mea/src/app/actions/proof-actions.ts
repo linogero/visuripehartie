@@ -52,9 +52,9 @@ export async function uploadProofAction(scrisoareId: string, formData: FormData)
 
     const institution = await prisma.institution.findUnique({
         where: { id: session.institutionId },
-        select: { verified: true },
+        select: { verified: true, disabledAt: true },
     })
-    if (!institution?.verified) throw new Error("Instituția nu este aprobată.")
+    if (!institution?.verified || institution.disabledAt) throw new Error("Instituția nu este aprobată.")
     if (letter.proofApproved) throw new Error("Dovada a fost deja aprobată pentru această scrisoare.")
 
     const providedUrl = String(formData.get("mediaUrl") || "").trim()

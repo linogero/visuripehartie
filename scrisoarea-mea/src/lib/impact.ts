@@ -6,6 +6,7 @@ import { publicProofUrl } from "@/lib/impact-display"
 const approvedProofWhere = { moderationStatus: "APPROVED" } satisfies Prisma.ProofMediaWhereInput
 
 export const publicImpactWhere = {
+    institution: { disabledAt: null },
     proofApproved: true,
     moderationStatus: { notIn: ["archived", "rejected", "draft", "pending_review"] },
     OR: [

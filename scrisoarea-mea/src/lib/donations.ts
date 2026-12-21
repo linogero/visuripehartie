@@ -43,6 +43,7 @@ export async function fulfillPaidDonation(input: FulfillInput) {
             where: { id: donation.id, status: "PENDING" },
             data: {
                 status: "SUCCEEDED",
+                paidAt: new Date(),
                 stripeSessionId: input.stripeSessionId,
                 stripePaymentIntentId: input.stripePaymentIntentId || undefined,
                 totalCreditedAmount: donorAmount,

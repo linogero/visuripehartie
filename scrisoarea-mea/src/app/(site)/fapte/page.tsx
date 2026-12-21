@@ -4,6 +4,7 @@ import { formatCurrency } from "@/lib/utils"
 // import { Metadata } from "next"
 
 import { pageMetadata } from "@/lib/seo/metadata"
+import { getLiveRaised } from "@/lib/live-donations"
 
 export const dynamic = "force-dynamic"
 
@@ -16,21 +17,19 @@ export const metadata = pageMetadata({
 })
 
 async function getFacts() {
-    const totalDonations = await prisma.donation.aggregate({ _sum: { amount: true, matchedAmount: true }, where: { status: 'SUCCEEDED' } })
+    const raisedTotals = await getLiveRaised()
     const activeLetters = await prisma.scrisoare.count({
-        where: { status: 'ACTIV', moderationStatus: 'approved' },
+        where: { status: 'ACTIV', moderationStatus: 'approved', institution: { disabledAt: null } },
     })
     const fulfilledLetters = await getVerifiedImpactCount()
 
     // Simulating Average Time (would be complex SQL otherwise)
     const avgTime = "14 zile"
 
-    const raised = Number(totalDonations._sum.amount || 0) + Number(totalDonations._sum.matchedAmount || 0)
-
     return {
         activeLetters,
         fulfilledLetters,
-        raised,
+        raised: raisedTotals.total,
         avgTime
     }
 }

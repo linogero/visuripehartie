@@ -33,7 +33,9 @@ import {
 } from "@/lib/individual-cases-partner"
 
 import PartnerActionsPanel from "@/components/partner-actions-panel"
+import { LetterPhotoZoom } from "@/components/letters/letter-photo-zoom"
 import { Button } from "@/components/ui/button"
+import { isNewLetter } from "@/lib/new-letter"
 
 export const revalidate = 3600
 
@@ -41,6 +43,7 @@ export async function generateStaticParams() {
     try {
         const letters = await prisma.scrisoare.findMany({
             where: {
+                institution: { disabledAt: null },
                 moderationStatus: {
                     in: [
                         LetterModeration.APPROVED,
@@ -64,6 +67,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     const letter = await prisma.scrisoare.findFirst({
         where: {
             OR: [{ slug: id }, { id }],
+            institution: { disabledAt: null },
             moderationStatus: {
                 in: [LetterModeration.APPROVED, LetterModeration.FULFILLED, "APPROVED"],
             },
@@ -138,7 +142,7 @@ export default async function ScrisoarePage({ params }: { params: Promise<{ id: 
         })
     }
 
-    if (!letter) notFound()
+    if (!letter || (letter.institution.disabledAt && session?.role !== "ADMIN")) notFound()
 
     if (letter.slug && id !== letter.slug) {
         permanentRedirect(`/scrisori/${letter.slug}`)
@@ -215,6 +219,7 @@ export default async function ScrisoarePage({ params }: { params: Promise<{ id: 
         (totalOccupied >= target || letter.status === "FINANTAT" || letter.status === "INCHIS")
     const isDonationDisabled =
         externallyFulfilled ||
+        Boolean(letter.institution.disabledAt) ||
         !isApprovedPublic(letter.moderationStatus) ||
         isFullyFunded ||
         ["IN_ACHIZITIE", "LIVRAT", "FINALIZAT", "ANULAT", "RESPINS", "INCHIS", "EXTERN_FULFILLED"].includes(
@@ -242,6 +247,9 @@ export default async function ScrisoarePage({ params }: { params: Promise<{ id: 
                 <div className="mb-10 pb-8 border-b border-slate-200">
                     <div className="flex flex-wrap gap-2 mb-4">
                         <Badge variant="secondary" className="bg-slate-100 text-slate-700 hover:bg-slate-200">{letter.category}</Badge>
+                        {isNewLetter(letter) && (
+                            <Badge className="border-none bg-teal-700 text-white hover:bg-teal-700">Nou</Badge>
+                        )}
                         {externallyFulfilled && (
                             <Badge className="bg-amber-100 text-amber-900 border-none">
                                 Dorință îndeplinită extern
@@ -306,19 +314,10 @@ export default async function ScrisoarePage({ params }: { params: Promise<{ id: 
                                     />
                                 </div>
                             ) : (
-                                <div className="aspect-[4/3] relative w-full bg-slate-100 overflow-hidden flex items-center justify-center">
-                                    {/* Blurred Background for professional fill */}
-                                    <div
-                                        className="absolute inset-0 bg-cover bg-center blur-2xl opacity-60 scale-110"
-                                        style={{ backgroundImage: `url(${letter.originalImgUrl})` }}
-                                    ></div>
-                                    {/* Main Image */}
-                                    <img
-                                        src={letter.originalImgUrl}
-                                        alt={`Scrisorica lui ${letter.childFirstName}`}
-                                        className="relative w-full h-full object-contain z-10 drop-shadow-xl"
-                                    />
-                                </div>
+                                <LetterPhotoZoom
+                                    src={letter.originalImgUrl}
+                                    alt={`Scrisoarea lui ${letter.childFirstName}`}
+                                />
                             )}
                         </section>
 

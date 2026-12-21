@@ -13,8 +13,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{id:s
     } })
     if (!intake || intake.status==="REJECTED") return new Response(null,{status:404})
     const letter = intake.scrisoareId ? await prisma.scrisoare.findUnique({where:{id:intake.scrisoareId},select:{
-        originalImgUrl:true, moderationStatus:true, institutionId:true, institution:{select:{verified:true}}
+        originalImgUrl:true, moderationStatus:true, institutionId:true, institution:{select:{verified:true, disabledAt:true}}
     }}) : null
+    if (letter?.institution.disabledAt && (await getSession())?.role !== "ADMIN") return new Response(null,{status:404})
     const linked = letter?.originalImgUrl === "/api/voluntariat/media/" + id
     const publicApproved = intake.status === "IMPORTED" && linked && letter?.institution.verified &&
         [LetterModeration.APPROVED, LetterModeration.FULFILLED, LetterModeration.EXTERNALLY_FULFILLED].some(s=>s===letter.moderationStatus)

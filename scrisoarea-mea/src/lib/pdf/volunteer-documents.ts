@@ -148,3 +148,25 @@ export async function makeVolunteerCertificate(v:VolunteerDocument,c:Certificate
     d.signatures("Coordonator voluntari","Reprezentant legal")
     return d.save()
 }
+
+export async function makeSignedVolunteerAgreement(agreement:{
+    mode?:string;document:string;documentHash:string;hostSigner:string;hostSignedAt:Date;hostSignerId:string;
+    volunteerSigner:string|null;volunteerSignerId:string|null;volunteerSignedAt:Date|null;identification:string|null;acceptanceHash:string|null
+}) {
+    const d=await composer()
+    d.title(agreement.mode==="REAL"?"Proiect de contract • fără semnături valide": "TEST • Document demonstrativ – fără valoare contractuală")
+    for (const paragraph of agreement.document.split("\n\n")) {
+        if (/^(\d\. |ANEXA |Semnare electronică)/.test(paragraph)) d.heading(paragraph)
+        else d.text(paragraph)
+    }
+    d.heading("Evidența semnării electronice")
+    d.text(`Organizație: ${agreement.hostSigner} | ${agreement.hostSignedAt.toISOString()} | cont: ${agreement.hostSignerId}`)
+    d.text(`Amprentă SHA-256 a textului: ${agreement.documentHash}`,{size:9})
+    if (agreement.volunteerSignedAt) {
+        d.text(`Voluntar: ${agreement.volunteerSigner} | ${agreement.volunteerSignedAt.toISOString()} | cont: ${agreement.volunteerSignerId}`)
+        d.text(`Domiciliu declarat: ${agreement.identification}`)
+        d.text(`Amprentă SHA-256 a acceptării: ${agreement.acceptanceHash}`,{size:9})
+        d.text("Evidența acceptării din aplicație. Nu reprezintă un contract valabil semnat și nu conferă dreptul la activitate reală.",{size:9})
+    } else d.text("Proiectul a fost aprobat de reprezentant. Acceptarea din aplicație este în așteptare.")
+    return d.save()
+}

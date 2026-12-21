@@ -2,26 +2,30 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { CheckCircle2 } from "lucide-react"
 import prisma from "@/lib/prisma"
+import { cookies } from "next/headers"
+import { FORM230_RECEIPT_COOKIE, verifyForm230Receipt } from "@/lib/form230-receipt"
 
-export default async function ConfirmarePage({
-    searchParams,
-}: {
-    searchParams: Promise<{ id?: string }>
-}) {
-    const { id } = await searchParams
+export const dynamic = "force-dynamic"
+export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" as const }
 
-    let pdfUrl: string | null = null
-    let year: number | null = null
-    if (id) {
-        const req = await prisma.taxRedirectionRequest.findUnique({
-            where: { id },
-            select: { pdfUrl: true, year: true, type: true },
-        })
-        if (req?.type === "INDIVIDUAL_230") {
-            pdfUrl = req.pdfUrl
-            year = req.year
-        }
+export default async function ConfirmarePage() {
+    const id = verifyForm230Receipt(
+        (await cookies()).get(FORM230_RECEIPT_COOKIE)?.value, process.env.BETTER_AUTH_SECRET || ""
+    )
+    const request = id ? await prisma.taxRedirectionRequest.findFirst({
+        where: { id, type: "INDIVIDUAL_230", status: { in: ["SUBMITTED", "READY_FOR_ANAF", "FILED"] } },
+        select: { pdfUrl: true, year: true },
+    }) : null
+    if (!request?.pdfUrl) {
+        return (
+            <main className="mx-auto max-w-lg space-y-4 p-8 text-center">
+                <h1 className="text-2xl font-bold">PDF-ul nu mai este disponibil aici</h1>
+                <p>Dacă ai trimis deja formularul, nu îl retrimite. Contactează echipa pentru ajutor.</p>
+                <Link href="/contact" className="underline">Contact</Link>
+            </main>
+        )
     }
+    const { pdfUrl, year } = request
 
     return (
         <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
@@ -37,7 +41,7 @@ export default async function ConfirmarePage({
                 </h1>
 
                 <p className="text-lg leading-relaxed text-slate-600">
-                    Datele tale au fost înregistrate. Poți descărca formularul oficial ANAF 230
+                    Formularul a fost primit pe platformă, nu a fost încă depus la ANAF. Poți descărca formularul 230
                     {year ? ` pentru anul ${year}` : ""}.
                 </p>
 
@@ -47,7 +51,7 @@ export default async function ConfirmarePage({
                     </p>
                     <ul className="list-disc space-y-1 pl-5">
                         <li>Descarcă și păstrează PDF-ul generat.</li>
-                        <li>Echipa noastră verifică datele și poate depune formularul prin SPV.</li>
+                        <li>Echipa verifică formularul înainte de orice transmitere către ANAF.</li>
                         <li>Poți primi confirmare pe email când procesul este finalizat (opțional).</li>
                     </ul>
                 </div>

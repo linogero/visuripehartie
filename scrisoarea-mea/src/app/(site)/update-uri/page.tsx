@@ -7,7 +7,7 @@ import { ExternalLink } from "lucide-react"
 
 export default async function UpdatesPage() {
     const updates = await prisma.update.findMany({
-        where: { isPublic: true },
+        where: { isPublic: true, OR: [{ scrisoareId: null }, { scrisoare: { institution: { disabledAt: null } } }] },
         orderBy: { createdAt: 'desc' },
         include: { scrisoare: { include: { institution: true } } },
         take: 50

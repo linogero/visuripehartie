@@ -1,9 +1,11 @@
 import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
 import { InDeliveryTag, ReservedHoursTag } from "@/components/letters/reserved-tag"
+import { LetterCardFrame } from "@/components/ui/letter-card-frame"
 import { formatCurrency } from "@/lib/utils"
 import { PlayCircle } from "lucide-react"
 import { institutionPublicDisplayName } from "@/lib/individual-cases-partner"
+import { isNewLetter } from "@/lib/new-letter"
 
 // Minimal simplified card for reuse
 interface ScrisoareCardProps {
@@ -36,14 +38,15 @@ export function ScrisoareCard({ letter }: ScrisoareCardProps) {
         return new Date(claim.expiresAt).getTime() > Date.now()
     })
     const reservedUntil = !inDelivery && pendingClaim?.expiresAt ? new Date(pendingClaim.expiresAt).toISOString() : null
+    const showNewTag = isNewLetter(letter)
 
     return (
-        <article className="bg-[var(--pastel-cream)] rounded-xl shadow-sm border border-[var(--pastel-lavender)]/30 overflow-hidden hover:shadow-md transition-all h-full flex flex-col relative group">
+        <LetterCardFrame className="bg-[var(--pastel-cream)] rounded-xl shadow-sm border border-[var(--pastel-lavender)]/30 overflow-hidden hover:shadow-md transition-all h-full flex flex-col relative group">
             <Link href={`/scrisori/${letter.slug || letter.id}`} className="absolute inset-0 z-0">
                 <span className="sr-only">Citește povestea ✨</span>
             </Link>
 
-            <div className="aspect-[16/10] bg-neutral-100 relative overflow-hidden">
+            <div className="aspect-[16/10] bg-neutral-100 relative overflow-hidden pointer-events-none">
                 {isVideo ? (
                     <video
                         src={letter.originalImgUrl}
@@ -52,12 +55,6 @@ export function ScrisoareCard({ letter }: ScrisoareCardProps) {
                         loop
                         playsInline
                         poster={letter.originalImgUrl.replace('.mp4', '_thumb.jpg')} // Optimistic attempt, fallback to first frame
-                        onMouseEnter={(e) => (e.target as HTMLVideoElement).play()}
-                        onMouseLeave={(e) => {
-                            const v = e.target as HTMLVideoElement;
-                            v.pause();
-                            v.currentTime = 0;
-                        }}
                     />
                 ) : (
                     <img src={letter.originalImgUrl} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" alt={`Dorința lui ${letter.childFirstName}`} />
@@ -69,9 +66,12 @@ export function ScrisoareCard({ letter }: ScrisoareCardProps) {
                     </div>
                 )}
 
-                {(inDelivery || reservedUntil) && (
-                    <div className="absolute top-2 left-2 z-20">
-                        {inDelivery ? <InDeliveryTag /> : <ReservedHoursTag expiresAt={reservedUntil!} />}
+                {(showNewTag || inDelivery || reservedUntil) && (
+                    <div className="absolute top-2 left-2 z-20 flex flex-col items-start gap-1">
+                        {showNewTag && (
+                            <Badge className="border-none bg-teal-700 text-white hover:bg-teal-700">Nou</Badge>
+                        )}
+                        {inDelivery ? <InDeliveryTag /> : reservedUntil ? <ReservedHoursTag expiresAt={reservedUntil} /> : null}
                     </div>
                 )}
                 {letter.campaign && (
@@ -96,8 +96,8 @@ export function ScrisoareCard({ letter }: ScrisoareCardProps) {
             </div>
             <div className="p-5 flex-1 flex flex-col z-10 relative pointer-events-none">
                 <div className="mb-4">
-                    <div className="flex justify-between items-start mb-2 pointer-events-auto">
-                        <Link href={`/scrisori/${letter.slug || letter.id}`} className="font-bold text-lg hover:underline decoration-slate-300 underline-offset-4 text-slate-900">
+                    <div className="flex justify-between items-start mb-2">
+                        <Link href={`/scrisori/${letter.slug || letter.id}`} className="pointer-events-auto font-bold text-lg hover:underline decoration-slate-300 underline-offset-4 text-slate-900">
                             {letter.childFirstName}, {letter.childAge} ani
                         </Link>
                         <Badge variant="secondary" className="text-xs border-transparent bg-slate-100 text-slate-600 hover:bg-slate-200">{letter.category}</Badge>
@@ -105,10 +105,10 @@ export function ScrisoareCard({ letter }: ScrisoareCardProps) {
 
                     {/* Partner Line */}
                     {institution && (
-                        <div className="text-xs text-slate-500 mb-3 flex items-center gap-1 pointer-events-auto">
+                        <div className="text-xs text-slate-500 mb-3 flex items-center gap-1">
                             <span>Poveste adusă de</span>
                             {institution.slug ? (
-                                <Link href={`/partener/${institution.slug}`} className="font-medium text-slate-700 hover:text-blue-600 hover:underline">
+                                <Link href={`/partener/${institution.slug}`} className="pointer-events-auto font-medium text-slate-700 hover:text-blue-600 hover:underline">
                                     {institutionPublicDisplayName(institution)}
                                 </Link>
                             ) : (
@@ -140,12 +140,12 @@ export function ScrisoareCard({ letter }: ScrisoareCardProps) {
                     ) : null}
                 </div>
 
-                <div className="mt-auto pt-2 pointer-events-auto">
-                    <Link href={`/scrisori/${letter.slug || letter.id}`} className="text-sm font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group/link">
+                <div className="mt-auto pt-2">
+                    <Link href={`/scrisori/${letter.slug || letter.id}`} className="pointer-events-auto text-sm font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 group/link">
                         Citește povestea <span className="group-hover/link:translate-x-0.5 transition-transform">→</span>
                     </Link>
                 </div>
             </div>
-        </article>
+        </LetterCardFrame>
     )
 }

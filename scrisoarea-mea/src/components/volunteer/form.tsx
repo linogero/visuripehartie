@@ -1,11 +1,13 @@
 "use client"
 
-import { useState, type ReactNode, type FormEvent } from "react"
+import { useEffect, useState, type ReactNode, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 
-export function VolunteerForm({ action, children, className = "" }: {
-    action: (form: FormData) => Promise<void>; children: ReactNode; className?: string
+export function VolunteerForm({ action, children, className = "", successMessage = "Salvat.", redirectTo }: {
+    action: (form: FormData) => Promise<void | {ok:boolean;message:string;nextPath?:string}>; children: ReactNode; className?: string; successMessage?: string; redirectTo?: string
 }) {
+    const [ready,setReady] = useState(false)
+    useEffect(()=>setReady(true),[])
     const [pending, setPending] = useState(false)
     const [message, setMessage] = useState("")
     const [failed, setFailed] = useState(false)
@@ -18,8 +20,11 @@ export function VolunteerForm({ action, children, className = "" }: {
         setMessage("")
         setFailed(false)
         try {
-            await action(data)
-            setMessage("Salvat.")
+            const result = await action(data)
+            if(result) setFailed(!result.ok)
+            setMessage(result?.message || successMessage)
+            const destination = result?.nextPath || (result?.ok !== false ? redirectTo : undefined)
+            if (destination) router.push(destination)
             router.refresh()
         } catch {
             setFailed(true)
@@ -28,8 +33,8 @@ export function VolunteerForm({ action, children, className = "" }: {
             setPending(false)
         }
     }
-    return <form onSubmit={submit} className={className}>
-        <fieldset disabled={pending} className="space-y-3 min-w-0">
+    return <form method="post" onSubmit={submit} className={className}>
+        <fieldset disabled={!ready || pending} className="space-y-3 min-w-0">
             {children}
         </fieldset>
         {pending && <p role="status" className="text-sm text-slate-500 mt-2">Se salvează…</p>}

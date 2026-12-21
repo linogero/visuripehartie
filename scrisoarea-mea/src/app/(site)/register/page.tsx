@@ -1,8 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useState, useTransition } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense, useEffect, useState, useTransition } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,8 +11,12 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { authClient } from "@/lib/auth-client"
 import { LegalLink } from "@/components/legal/legal-dialog"
 
-export default function DonorRegisterPage() {
+function DonorRegisterForm() {
+    const volunteer = useSearchParams().get("portal")==="volunteer"
+    const callbackURL = volunteer ? "/voluntariat/inregistrare" : "/profil"
     const router = useRouter()
+    const [ready,setReady] = useState(false)
+    useEffect(()=>setReady(true),[])
     const [pending, startTransition] = useTransition()
     const [error, setError] = useState<string | null>(null)
     const [terms, setTerms] = useState(false)
@@ -53,7 +57,7 @@ export default function DonorRegisterPage() {
                 name: `${firstName} ${lastName}`,
                 firstName,
                 lastName,
-                callbackURL: "/profil",
+                callbackURL,
             })
 
             if (err) {
@@ -74,7 +78,7 @@ export default function DonorRegisterPage() {
             }
 
             toast.success("Cont creat. Verifică emailul pentru confirmare.")
-            router.push(`/verify-email?email=${encodeURIComponent(email)}`)
+            router.push(`/verify-email?email=${encodeURIComponent(email)}${volunteer?"&portal=volunteer":""}`)
         })
     }
 
@@ -82,13 +86,14 @@ export default function DonorRegisterPage() {
         <main className="min-h-screen flex items-center justify-center bg-[var(--pastel-sage)]/30 px-4 py-16">
             <div className="bg-white p-8 rounded-2xl shadow-sm border max-w-md w-full space-y-6">
                 <div>
-                    <h1 className="text-2xl font-bold">Creează cont de donator</h1>
+                    <h1 className="text-2xl font-bold">{volunteer?"Creează cont de voluntar":"Creează cont de donator"}</h1>
                     <p className="text-sm text-slate-500 mt-1">
-                        Pentru a dona și a urmări impactul pe care îl creezi.
+                        {volunteer?"Folosește adresa de email la care ai primit invitația. După confirmare vei semna contractul în aplicație.":"Pentru a dona și a urmări impactul pe care îl creezi."}
                     </p>
                 </div>
 
-                <form onSubmit={onSubmit} className="space-y-4">
+                <form method="post" onSubmit={onSubmit}>
+                    <fieldset disabled={!ready || pending} className="space-y-4">
                     <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-2">
                             <Label htmlFor="firstName">Prenume</Label>
@@ -175,11 +180,12 @@ export default function DonorRegisterPage() {
                     <Button type="submit" className="w-full" disabled={pending || !terms}>
                         {pending ? "Se creează contul..." : "Creează cont"}
                     </Button>
+                    </fieldset>
                 </form>
 
                 <p className="text-sm text-slate-600">
                     Ai deja cont?{" "}
-                    <Link href="/login" className="text-teal-700 font-medium hover:underline">
+                    <Link href={volunteer?"/login?returnTo=/voluntariat/inregistrare":"/login"} className="text-teal-700 font-medium hover:underline">
                         Intră în cont
                     </Link>
                 </p>
@@ -187,3 +193,5 @@ export default function DonorRegisterPage() {
         </main>
     )
 }
+
+export default function DonorRegisterPage() { return <Suspense fallback={<div className="p-10 text-center">Se încarcă...</div>}><DonorRegisterForm/></Suspense> }

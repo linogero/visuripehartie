@@ -4,6 +4,9 @@ import { createClient } from "@libsql/client"
 
 const baseline = ["user", "Institution", "Scrisoare", "Donation"]
 const expected = {
+    VolunteerInvitation: ["volunteerId","status","attemptedAt","sentAt","providerId"],
+    VolunteerAgreement: ["volunteerId","mode","document","documentHash","hostSigner","hostSignerId","hostSignedAt","volunteerSigner","volunteerSignerId","volunteerSignedAt","identification","acceptanceHash","legalPdf","legalAdminId","legalConfirmedAt"],
+    VolunteerInstitutionReview: ["outreachId","status","note","reviewedById","reviewedAt"],
     Volunteer: ["id","email","name","userId","status","identification","contractNumber","contractDate","startDate","endDate","coordinator","representative","hostName","hostCui","hostAddress","signedConfirmedAt","createdAt","updatedAt"],
     VolunteerOutreach: ["id","volunteerId","name","cui","county","city","contactName","contactEmail","contactPhone","contactStatus","notes","createdAt","updatedAt"],
     VolunteerLetterIntake: ["id","outreachId","childAlias","childAge","story","wishList","authorization","image","status","reviewNote","reviewedById","reviewedAt","scrisoareId","createdAt"],

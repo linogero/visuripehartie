@@ -129,6 +129,7 @@ export async function getEligibleLettersForFundAllocation() {
     const balances = await getFundBalances()
     const letters = await prisma.scrisoare.findMany({
         where: {
+            institution: { disabledAt: null },
             moderationStatus: "approved",
             status: { in: ["ACTIV", "FINANTAT"] },
             NOT: {

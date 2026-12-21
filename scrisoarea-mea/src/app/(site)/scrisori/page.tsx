@@ -6,6 +6,7 @@ import { ScrisoareCard } from "@/components/ui/scrisoare-card"
 import { JsonLd } from "@/components/seo/json-ld"
 import { Prisma } from "@prisma/client"
 import { LetterModeration, publicWishlistWhere } from "@/lib/letter-moderation"
+import { newLettersWhere } from "@/lib/new-letter"
 import { LETTER_CATEGORIES } from "@/lib/seo/categories"
 import { generateBreadcrumbSchema, generateCollectionPageSchema, generateItemListSchema } from "@/lib/seo/jsonld"
 import { pageMetadata } from "@/lib/seo/metadata"
@@ -38,13 +39,21 @@ export default async function ScrisoriPage({
     const params = await searchParams
     const q = typeof params.q === "string" ? params.q : undefined
     const category = typeof params.category === "string" && params.category !== "all" ? params.category : undefined
-    const status = typeof params.status === "string" && params.status !== "all" ? params.status : undefined
+    const requestedStatus = typeof params.status === "string" ? params.status : undefined
+    const status = requestedStatus === "all" ? undefined : requestedStatus || "ACTIV"
 
     const where: Prisma.ScrisoareWhereInput = {
         ...publicWishlistWhere,
     }
 
-    if (status) {
+    if (status === "NOU") {
+        // Nou is a 14-day tag, not the stored status. Complete and closed letters are excluded.
+        const fresh = newLettersWhere()
+        where.createdAt = fresh.createdAt
+        where.status = fresh.status
+        where.moderationStatus = LetterModeration.APPROVED
+        where.externallyFulfilledAt = null
+    } else if (status) {
         where.status = status
         where.moderationStatus = LetterModeration.APPROVED
     }

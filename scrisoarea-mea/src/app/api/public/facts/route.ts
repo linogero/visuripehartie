@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma"
 import { checkRateLimit } from "@/lib/rate-limit"
 import { headers } from "next/headers"
 import { SITE_URL } from "@/lib/seo/site"
+import { getLiveRaised } from "@/lib/live-donations"
 
 export const dynamic = "force-dynamic"
 
@@ -16,13 +17,11 @@ export async function GET() {
         return new NextResponse(JSON.stringify({ error: "Rate limit exceeded" }), { status: 429 })
     }
 
-    const totalDonations = await prisma.donation.aggregate({ _sum: { amount: true, matchedAmount: true }, where: { status: 'SUCCEEDED' } })
+    const raisedTotals = await getLiveRaised()
     const activeLetters = await prisma.scrisoare.count({
-        where: { status: 'ACTIV', moderationStatus: 'approved' },
+        where: { status: 'ACTIV', moderationStatus: 'approved', institution: { disabledAt: null } },
     })
     const fulfilledLetters = await getVerifiedImpactCount()
-
-    const raised = Number(totalDonations._sum.amount || 0) + Number(totalDonations._sum.matchedAmount || 0)
 
     const facts = {
         meta: {
@@ -34,7 +33,7 @@ export async function GET() {
         data: {
             active_letters_count: activeLetters,
             fulfilled_wishes_count: fulfilledLetters,
-            total_raised_ron: raised,
+            total_raised_ron: raisedTotals.total,
             currency: "RON"
         }
     }

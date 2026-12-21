@@ -1,5 +1,6 @@
 import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { NextResponse } from 'next/server';
+import prisma from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -9,19 +10,22 @@ export async function POST(request: Request): Promise<NextResponse> {
         const jsonResponse = await handleUpload({
             body,
             request,
-            onBeforeGenerateToken: async (pathname: string, clientPayload: string | null) => {
+            onBeforeGenerateToken: async () => {
                 const session = await getSession();
                 if (!session) {
                     throw new Error('Unauthorized');
                 }
 
-                // Optional: restrict to Partner/Admin only?
-                // For now, let's keep it generally authenticated as Donors might upload avatars later.
-                if (session.role !== 'PARTNER' && session.role !== 'ADMIN') {
-                    // For this specific form (Partner New Letter), strictly speaking only PARTNER should be here.
-                    // But re-using this route for other things is useful.
-                    // Let's enforce PARTNER for now if the pathname indicates letter upload, but pathname is just filename.
-                    // We can rely on clientPayload for context if needed, but strict auth is enough.
+                if (session.role === "PARTNER") {
+                    const active = session.emailVerified && session.institutionId && await prisma.institution.findFirst({
+                        where: { id: session.institutionId, verified: true, disabledAt: null },
+                        select: { id: true },
+                    });
+                    if (!active) throw new Error("Instituția nu are acces la încărcări.");
+                }
+
+                if (session.role !== "PARTNER" && session.role !== "ADMIN") {
+                    throw new Error("Acces restricționat.");
                 }
 
                 return {
@@ -32,9 +36,7 @@ export async function POST(request: Request): Promise<NextResponse> {
                     }),
                 };
             },
-            onUploadCompleted: async ({ blob, tokenPayload }) => {
-                // console.log('blob uploaded', blob.url);
-            },
+            onUploadCompleted: async () => {},
         });
 
         return NextResponse.json(jsonResponse);

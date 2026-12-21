@@ -18,6 +18,19 @@ export async function applyInstitutionProfileKind(client) {
     console.log("Institution profileKind migrated.")
 }
 
+export async function applyInstitutionLifecycle(client) {
+    const hasColumn = async () => (await client.execute(`PRAGMA table_info("Institution")`)).rows
+        .some(row => String(row.name) === "disabledAt")
+    if (!(await hasColumn())) {
+        try {
+            await client.execute(`ALTER TABLE "Institution" ADD COLUMN "disabledAt" DATETIME`)
+        } catch (error) {
+            if (!(await hasColumn())) throw error
+        }
+    }
+    if (!(await hasColumn())) throw new Error("PROFILE_KIND_LIFECYCLE_MIGRATION_FAILED")
+}
+
 async function main() {
     if (process.env.VERCEL !== "1" || process.env.VERCEL_ENV !== "production") return
     if (process.env.VERCEL_GIT_COMMIT_REF && process.env.VERCEL_GIT_COMMIT_REF !== "main") {
@@ -30,6 +43,7 @@ async function main() {
     const client = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN })
     try {
         await applyInstitutionProfileKind(client)
+        await applyInstitutionLifecycle(client)
     } finally {
         client.close()
     }

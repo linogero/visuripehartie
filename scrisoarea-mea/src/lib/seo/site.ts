@@ -56,7 +56,6 @@ export const INDEXABLE_ROUTES = [
     { path: "/siguranta", title: "Siguranță", priority: 0.65, changeFrequency: "yearly" as const },
     { path: "/procese", title: "Procese interne", priority: 0.6, changeFrequency: "yearly" as const },
     { path: "/transparenta", title: "Transparență", priority: 0.75, changeFrequency: "monthly" as const },
-    { path: "/transparenta/tranzactii", title: "Tranzacții publice", priority: 0.7, changeFrequency: "daily" as const },
     { path: "/update-uri", title: "Actualizări", priority: 0.6, changeFrequency: "weekly" as const },
     { path: "/contact", title: "Contact", priority: 0.7, changeFrequency: "yearly" as const },
     { path: "/termeni", title: "Termeni", priority: 0.3, changeFrequency: "yearly" as const },

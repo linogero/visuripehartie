@@ -61,6 +61,7 @@ export async function buildSitemapEntries(): Promise<Entry[]> {
             () =>
                 prisma.scrisoare.findMany({
                     where: {
+                        institution: { disabledAt: null },
                         moderationStatus: {
                             in: [LetterModeration.APPROVED, LetterModeration.FULFILLED, "APPROVED"],
                         },
@@ -81,7 +82,7 @@ export async function buildSitemapEntries(): Promise<Entry[]> {
         safeQuery(
             () =>
                 prisma.institution.findMany({
-                    where: { slug: { not: null }, verified: true },
+                    where: { slug: { not: null }, verified: true, disabledAt: null },
                     select: { slug: true, updatedAt: true },
                     take: 500,
                 }),
@@ -91,6 +92,7 @@ export async function buildSitemapEntries(): Promise<Entry[]> {
             () =>
                 prisma.institution.findMany({
                     where: {
+                        disabledAt: null,
                         scrisori: {
                             some: {
                                 moderationStatus: { in: [LetterModeration.APPROVED, "APPROVED"] },
@@ -168,7 +170,7 @@ export function sitemapXmlResponse(xml: string) {
         status: 200,
         headers: {
             "Content-Type": "text/xml; charset=utf-8",
-            "Cache-Control": "public, max-age=3600, s-maxage=3600",
+            "Cache-Control": "no-store",
             "Access-Control-Allow-Origin": "*",
             "X-Content-Type-Options": "nosniff",
         },

@@ -1,3 +1,4 @@
+import { getForm230FiscalYear } from "@/lib/pdf/form230"
 import Form230 from "@/components/forms/form-230"
 import { pageMetadata } from "@/lib/seo/metadata"
 
@@ -41,7 +42,7 @@ export default function Directioneaza35Page() {
 
             <section className="container mx-auto px-4 -mt-10 mb-20 relative z-20">
                 <div className="max-w-4xl mx-auto">
-                    <Form230 />
+                    <Form230 fiscalYear={getForm230FiscalYear()} />
                 </div>
             </section>
 
@@ -57,7 +58,7 @@ export default function Directioneaza35Page() {
                         <div>
                             <div className="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-xl font-bold mx-auto mb-4">2</div>
                             <h3 className="font-semibold mb-2">Generăm PDF</h3>
-                            <p className="text-slate-500 text-sm">Platforma creează automat Formularul 230 valid.</p>
+                            <p className="text-slate-500 text-sm">Platforma verifică datele și generează copia PDF pentru verificare.</p>
                         </div>
                         <div>
                             <div className="w-12 h-12 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-xl font-bold mx-auto mb-4">3</div>

@@ -4,8 +4,7 @@ import { checkRateLimit } from "@/lib/rate-limit"
 import { headers } from "next/headers"
 import { SITE_URL } from "@/lib/seo/site"
 
-// Cache for 10 mins
-export const revalidate = 600
+export const dynamic = "force-dynamic"
 
 export async function GET(request: Request) {
     const { searchParams } = new URL(request.url)
@@ -23,6 +22,7 @@ export async function GET(request: Request) {
 
     const letters = await prisma.scrisoare.findMany({
         where: {
+            institution: { disabledAt: null },
             moderationStatus: LetterModeration.APPROVED,
             status: 'ACTIV',
         },
@@ -76,7 +76,7 @@ export async function GET(request: Request) {
         data: transformed
     }, {
         headers: {
-            'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=60'
+            'Cache-Control': 'no-store'
         }
     })
 }

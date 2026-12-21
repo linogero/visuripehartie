@@ -30,6 +30,7 @@ export default async function PartnerPendingApprovalPage() {
             county: true,
             city: true,
             verified: true,
+            disabledAt: true,
         },
     })
 
@@ -37,7 +38,7 @@ export default async function PartnerPendingApprovalPage() {
         redirect("/partner/register")
     }
 
-    if (institution.verified) {
+    if (institution.verified && !institution.disabledAt) {
         redirect("/partner")
     }
 
@@ -48,12 +49,10 @@ export default async function PartnerPendingApprovalPage() {
             <Card className="max-w-lg w-full bg-white">
                 <CardHeader>
                     <CardTitle className="text-2xl text-slate-900">
-                        Contul instituției este în curs de verificare.
+                        {institution.disabledAt ? "Contul instituției este dezactivat." : "Contul instituției este în curs de verificare."}
                     </CardTitle>
                     <CardDescription className="text-slate-500 text-sm leading-relaxed">
-                        Emailul tău este confirmat. Un administrator trebuie să aprobe instituția
-                        înainte de a publica scrisori pe platformă. Vei putea accesa portalul după
-                        aprobare.
+                        {institution.disabledAt ? "Contactează echipa Visuri pe hârtie pentru reactivare." : "Un administrator trebuie să aprobe instituția înainte ca aceasta să publice scrisori."}
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -72,7 +71,7 @@ export default async function PartnerPendingApprovalPage() {
                                 variant="outline"
                                 className="border-amber-200 bg-amber-50 text-amber-800"
                             >
-                                Neverificat
+                                {institution.disabledAt ? "Dezactivat" : "Neverificat"}
                             </Badge>
                         </div>
                     </div>
